@@ -390,6 +390,52 @@ def companion_attendance_missing():
     })
 
 
+@companion_bp.route("/api/companion/leaves", methods=["GET"])
+def companion_leaves():
+    """One person's leave / WFH requests (newest first), with their balance."""
+    if not _auth_ok():
+        return jsonify({"error": "unauthorized"}), 401
+    uid = request.args.get("user_id", "").strip()
+    if not uid:
+        return jsonify({"error": "user_id required"}), 400
+    import leave_store
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT id, start_date, end_date, leave_type, status, reason, created_at FROM employee_leave "
+            "WHERE user_id=? ORDER BY id DESC LIMIT 30", (uid,)).fetchall()
+    finally:
+        conn.close()
+    keys = ("id", "start_date", "end_date", "leave_type", "status", "reason", "created_at")
+    return jsonify({"leaves": [dict(zip(keys, r)) for r in rows],
+                    "balance": leave_store.get_balance(uid)})
+
+
+@companion_bp.route("/api/companion/leave-set-type", methods=["POST"])
+def companion_leave_set_type():
+    """Correct a request saved with the wrong type (e.g. WFH recorded as leave).
+    Only the type changes; status and dates stay. Balance is computed live."""
+    if not _auth_ok():
+        return jsonify({"error": "unauthorized"}), 401
+    import leave_store
+    leave_id = request.args.get("id", type=int)
+    new_type = request.args.get("type", "").strip().lower()
+    if not leave_id or new_type not in leave_store.VALID_LEAVE_TYPES:
+        return jsonify({"error": "id and type (full, half, wfh) required"}), 400
+    before = leave_store.get_request(leave_id)
+    if not before:
+        return jsonify({"error": "no request with that id"}), 404
+    conn = get_connection()
+    try:
+        with conn:
+            conn.execute("UPDATE employee_leave SET leave_type=? WHERE id=?", (new_type, leave_id))
+    finally:
+        conn.close()
+    return jsonify({"success": True, "was": before["leave_type"],
+                    "request": leave_store.get_request(leave_id),
+                    "balance": leave_store.get_balance(before["user_id"])})
+
+
 @companion_bp.route("/api/companion/office-day", methods=["GET"])
 def companion_office_day():
     """What HR's office calendar says for one day (?date=YYYY-MM-DD, default today IST):

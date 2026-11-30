@@ -192,14 +192,16 @@ def notify_leave_decision(row: dict, decision: str, decided_by: str, reason: str
         sd, ed = row.get("start_date", ""), row.get("end_date", "")
         when = sd if sd == ed else f"{sd} to {ed}"
         verb = "approved" if decision == "approved" else "rejected"
+        noun = "work-from-home" if row.get("leave_type") == "wfh" else "leave"
         lines = [f"Hi {name_for(uid)},", "",
-                 f"Your leave request for {when} has been {verb} by {by}."]
+                 f"Your {noun} request for {when} has been {verb} by {by}."]
         if decision == "rejected" and (reason or "").strip():
             lines += ["", f"Reason: {reason.strip()}"]
         base = (os.getenv("PUBLIC_BASE_URL") or "https://lumina.mmga.agency").rstrip("/")
         lines += ["", f"See your calendar and balance: {base}/leave.html",
                   "", f"Reply to this email to reach {by}."]
-        return send(to, f"Leave {verb}: {when}", "\n".join(lines),
+        head = "Work from home" if noun == "work-from-home" else "Leave"
+        return send(to, f"{head} {verb}: {when}", "\n".join(lines),
                     reply_to=email_for(decided_by), from_name=f"{by} via Lumina")
     except Exception:
         logger.exception("mailer: notify_leave_decision failed")
@@ -218,10 +220,11 @@ def notify_leave_request(row: dict, subject: str = "", message: str = "") -> boo
         applicant = email_for(uid)
         sd, ed = row.get("start_date", ""), row.get("end_date", "")
         when = sd if sd == ed else f"{sd} to {ed}"
-        kind = "Half day" if row.get("leave_type") == "half" else "Full day"
+        wfh = row.get("leave_type") == "wfh"
+        kind = leave_store.kind_label(row.get("leave_type")).capitalize()
         reason = (row.get("reason") or "").strip() or "(none given)"
         base = (os.getenv("PUBLIC_BASE_URL") or "https://lumina.mmga.agency").rstrip("/")
-        subj = (subject or "").strip() or f"Leave request: {who} ({when})"
+        subj = (subject or "").strip() or f"{'Work from home' if wfh else 'Leave'} request: {who} ({when})"
         approvers = leave_store.approvers_for(uid)
         # ONE email: first approver in To, the rest visibly in Cc (so everyone can
         # see who else was told). Each approver has their own one-click links,
@@ -247,7 +250,7 @@ def notify_leave_request(row: dict, subject: str = "", message: str = "") -> boo
             body = (f"{message.strip()}\n{note}\n-- {links}"
                     f"Reply to this email to reach {who} directly.")
         else:
-            body = (f"{who} has applied for leave.\n\n"
+            body = (f"{who} has {'asked to work from home' if wfh else 'applied for leave'}.\n\n"
                     f"Dates:  {when}\nType:   {kind}\nReason: {reason}\n{note}{links}\n"
                     f"Reply to this email to reach {who} directly.")
         return send(recipients[0][1], subj, body, reply_to=applicant,

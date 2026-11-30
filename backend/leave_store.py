@@ -32,8 +32,20 @@ logger = logging.getLogger(__name__)
 ANNUAL_BASE_DAYS = 15
 OT_BASELINE_HOURS = 9.0   # overtime starts after this; kept in sync with routes/attendance.py::_FULL_DAY_HOURS
 OT_CONVERSION_HOURS = 24.0
-VALID_LEAVE_TYPES = {"full", "half"}
-_LEAVE_DEDUCTION = {"full": 1.0, "half": 0.5}
+VALID_LEAVE_TYPES = {"full", "half", "wfh"}
+# 'wfh' is a work-from-home request: same approval, but the person IS working, so
+# it costs no leave and never counts as being on leave.
+_LEAVE_DEDUCTION = {"full": 1.0, "half": 0.5, "wfh": 0.0}
+_NOT_PERSONAL_WFH = " AND COALESCE(leave_type,'full') <> 'wfh'"
+
+
+def request_noun(leave_type: str) -> str:
+    """What a request is called in messages."""
+    return "work-from-home" if leave_type == "wfh" else "leave"
+
+
+def kind_label(leave_type: str) -> str:
+    return {"wfh": "work from home", "half": "half day"}.get(leave_type, "full day")
 
 # Who can decide a leave request: HR plus the two founders (Vidit, Kshitij).
 # Anyone can never decide their OWN request, so when HR applies for leave the
@@ -110,16 +122,18 @@ def _validate_window(start_date: str, end_date: str, leave_type: str) -> float:
         raise ValueError(f"that is more than {MAX_PAST_DAYS} days in the past")
     if ed > today + timedelta(days=MAX_AHEAD_DAYS):
         raise ValueError("that is more than a year ahead")
-    days = working_days(start_date, end_date, leave_type)
-    if days <= 0:
-        raise ValueError("those dates are only weekend or public holiday, no leave is needed")
-    return days
+    # a WFH request costs nothing, so check the window has working days as if full
+    if working_days(start_date, end_date, "full") <= 0:
+        raise ValueError("those dates are only weekend or public holiday, no request is needed")
+    return working_days(start_date, end_date, leave_type)
 
 
 def _shortfall(user_id: str, days: float) -> float:
     """How many of the requested days go beyond the balance still free
     (remaining minus what other pending requests already claim). >0 means the
     approver is being asked to grant unpaid days."""
+    if days <= 0:
+        return 0.0
     try:
         free = get_balance(user_id)["remaining"]
         conn = get_connection()
@@ -201,6 +215,10 @@ def fmt_hm(hours) -> str:
 # Only still-unconverted rows are affected -- days already granted stay.
 _NOT_WFH_SQL = (" AND NOT EXISTS (SELECT 1 FROM office_calendar oc WHERE oc.kind IN ('wfh','holiday') "
                 "AND overtime_ledger.date BETWEEN oc.start_date AND oc.end_date)"
+                # same rule for a person's own approved WFH request
+                " AND NOT EXISTS (SELECT 1 FROM employee_leave el WHERE el.user_id = overtime_ledger.user_id "
+                "AND el.status='approved' AND el.leave_type='wfh' "
+                "AND overtime_ledger.date BETWEEN el.start_date AND el.end_date)"
                 " AND (overtime_ledger.date LIKE 'carry-%' "
                 "OR strftime('%w', overtime_ledger.date) NOT IN ('0','6'))")
 
@@ -211,7 +229,8 @@ def _ensure_overtime_ledger(conn) -> None:
     db.init_db() has ever run — not just the ones that happened to touch
     employee_leave/comp_off_ledger already."""
     conn.execute(_OVERTIME_LEDGER_DDL)
-    # _NOT_WFH_SQL reads office_calendar (HR's calendar) in every pending sum.
+    # _NOT_WFH_SQL reads employee_leave and office_calendar in every pending sum.
+    conn.execute(_DDL)
     conn.execute("""CREATE TABLE IF NOT EXISTS office_calendar (
         id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, title TEXT DEFAULT '',
         start_date TEXT NOT NULL, end_date TEXT NOT NULL, created_by TEXT DEFAULT '',
@@ -331,13 +350,14 @@ def is_on_leave(user_id: str, date_str: str) -> bool:
 
 def on_leave_ids(date_str: str) -> set[str]:
     """Every user_id whose APPROVED leave window covers `date_str`. A
-    pending request deliberately does not count here."""
+    pending request deliberately does not count here, and neither does work
+    from home (that person is working)."""
     conn = get_connection()
     try:
         _ensure(conn)
         rows = conn.execute(
             "SELECT DISTINCT user_id FROM employee_leave "
-            "WHERE status='approved' AND start_date <= ? AND end_date >= ?",
+            "WHERE status='approved' AND start_date <= ? AND end_date >= ?" + _NOT_PERSONAL_WFH,
             (date_str, date_str),
         ).fetchall()
         return {r[0] for r in rows}
@@ -355,8 +375,8 @@ def active_leave(user_id: str, date_str: str) -> dict | None:
         r = conn.execute(
             "SELECT start_date, end_date, reason FROM employee_leave "
             "WHERE user_id=? AND status='approved' "
-            "AND start_date <= ? AND end_date >= ? "
-            "ORDER BY end_date DESC LIMIT 1",
+            "AND start_date <= ? AND end_date >= ? " + _NOT_PERSONAL_WFH +
+            " ORDER BY end_date DESC LIMIT 1",
             (user_id, date_str, date_str),
         ).fetchone()
         if not r:
@@ -498,7 +518,8 @@ def _whatsapp_hr(row: dict, subject: str = "", message: str = "") -> None:
         who = mailer.name_for(row.get("user_id", ""))
         sd, ed = row.get("start_date", ""), row.get("end_date", "")
         when = sd if sd == ed else f"{sd} to {ed}"
-        kind = "half day" if row.get("leave_type") == "half" else "full day"
+        kind = kind_label(row.get("leave_type"))
+        wfh = row.get("leave_type") == "wfh"
         reason = (row.get("reason") or "").strip()
         for aid in approvers_for(row.get("user_id", "")):
             e = emps.get(aid) or {}
@@ -507,7 +528,8 @@ def _whatsapp_hr(row: dict, subject: str = "", message: str = "") -> None:
             jid = wa_outbox.wa_jid(e.get("whatsapp", ""))
             if not jid:
                 continue
-            text = f"*Leave request* from {who}\n{kind.capitalize()}: {when}"
+            title = "Work from home request" if wfh else "Leave request"
+            text = f"*{title}* from {who}\n{kind.capitalize()}: {when}"
             if row.get("days"):
                 text += f" ({row['days']:g} working day{'s' if row['days'] != 1 else ''})"
             if reason:
@@ -556,7 +578,7 @@ def _notify_applicant(row: dict, decision: str, decided_by: str, reason: str = "
             when = sd if sd == ed else f"{sd} to {ed}"
             by = mailer.name_for(decided_by)
             verb = "approved" if decision == "approved" else "rejected"
-            text = f"Your leave request for {when} was *{verb}* by {by}."
+            text = f"Your {request_noun(row.get('leave_type'))} request for {when} was *{verb}* by {by}."
             if decision == "rejected" and (reason or "").strip():
                 text += f"\nReason: {reason.strip()}"
             wa_outbox.enqueue(jid, text)
@@ -639,7 +661,7 @@ def _notify_other_approvers(row: dict, leave_id: int, decision: str, decided_by:
         sd, ed = row.get("start_date", ""), row.get("end_date", "")
         when = sd if sd == ed else f"{sd} to {ed}"
         verb = what or decision
-        text = f"{who}'s leave for {when} was {verb} by {by}."
+        text = f"{who}'s {request_noun(row.get('leave_type'))} for {when} was {verb} by {by}."
         for aid in approvers_for(row.get("user_id", "")):
             if aid == decided_by:
                 continue
@@ -689,7 +711,7 @@ def cancel_approved(leave_id: int, by_user: str) -> tuple:
             jid = wa_outbox.wa_jid(wa)
             if jid:
                 when = sd if sd == ed else f"{sd} to {ed}"
-                wa_outbox.enqueue(jid, f"Your approved leave for {when} was cancelled by {mailer.name_for(by_user)}.")
+                wa_outbox.enqueue(jid, f"Your approved {request_noun(lt)} for {when} was cancelled by {mailer.name_for(by_user)}.")
     except Exception:
         logger.exception("leave_store: cancel notice failed")
     return True, ""
@@ -743,7 +765,7 @@ def on_leave_or_pending_ids(date_str: str) -> set[str]:
         _ensure(conn)
         rows = conn.execute(
             "SELECT DISTINCT user_id FROM employee_leave WHERE status='pending' "
-            "AND start_date <= ? AND end_date >= ?", (date_str, date_str)).fetchall()
+            "AND start_date <= ? AND end_date >= ?" + _NOT_PERSONAL_WFH, (date_str, date_str)).fetchall()
         ids |= {r[0] for r in rows}
     except Exception:
         logger.exception("leave_store.on_leave_or_pending_ids failed")
@@ -862,7 +884,9 @@ def calendar_days(user_id: str, year: int, month: int) -> dict:
     'leave_pending', 'full', 'half', 'none'. Leave days also carry
     'leave_type' ('full'/'half'). A day covered by a REJECTED request (and
     no live pending/approved one) keeps its normal status but gains
-    'rejected': True so the person can see it was turned down."""
+    'rejected': True so the person can see it was turned down. A work-from-home
+    request keeps the day's attendance status and adds 'wfh'
+    ('approved'/'pending') and 'wfh_id'."""
     import calendar as _cal
     conn = get_connection()
     try:
@@ -898,11 +922,16 @@ def calendar_days(user_id: str, year: int, month: int) -> dict:
         leave_id = None
         leave_type = "full"
         rejected = False
+        wfh = None   # (status, id)
         for lid, sd, ed, st, lt in leave_rows:
             if not (sd <= dstr <= ed):
                 continue
             if st == "rejected":
                 rejected = True
+                continue
+            if lt == "wfh":
+                if not wfh or st == "approved":
+                    wfh = (st, lid)
                 continue
             leave_status = "leave_approved" if st == "approved" else "leave_pending"
             leave_id = lid
@@ -924,6 +953,8 @@ def calendar_days(user_id: str, year: int, month: int) -> dict:
             out[dstr] = {"status": "half", "hours": hrs}
         if rejected:
             out[dstr]["rejected"] = True
+        if wfh:
+            out[dstr]["wfh"], out[dstr]["wfh_id"] = wfh
     return out
 
 

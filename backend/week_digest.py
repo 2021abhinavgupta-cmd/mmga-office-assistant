@@ -118,7 +118,8 @@ def leave_by_day(start: date, end: date) -> dict:
         try:
             rows = conn.execute(
                 "SELECT user_id, start_date, end_date, leave_type FROM employee_leave "
-                "WHERE status='approved' AND start_date <= ? AND end_date >= ?",
+                "WHERE status='approved' AND COALESCE(leave_type,'full') <> 'wfh' "
+                "AND start_date <= ? AND end_date >= ?",
                 (end.isoformat(), start.isoformat())).fetchall()
         finally:
             conn.close()

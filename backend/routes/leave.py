@@ -261,7 +261,8 @@ def leave_act():
     who = _h.escape(mailer.name_for(cur["user_id"]))
     sd, ed = cur["start_date"], cur["end_date"]
     when = _h.escape(sd if sd == ed else f"{sd} to {ed}")
-    kind = "half day" if cur["leave_type"] == "half" else "full day"
+    kind = leave_store.kind_label(cur["leave_type"])
+    noun = leave_store.request_noun(cur["leave_type"])
     if cur["status"] != "pending":
         dec = _h.escape(mailer.name_for(cur["decided_by"])) if cur.get("decided_by") else ""
         return _page("Leave", f"<h3>Already {_h.escape(cur['status'])}</h3><p>{who}, {when}"
@@ -271,7 +272,7 @@ def leave_act():
         reason_box = ("<label>Reason (optional, they are told)</label><textarea name='reason' rows='2'></textarea>"
                       if action == "reject" else "")
         return _page("Leave", (
-            f"<h3>{verb} leave?</h3><p><b>{who}</b><br>{when} ({kind})<br>"
+            f"<h3>{verb} {noun}?</h3><p><b>{who}</b><br>{when} ({kind})<br>"
             f"{_h.escape(cur['reason'] or '')}</p>"
             "<form method='post'>"
             f"<input type='hidden' name='id' value='{leave_id}'><input type='hidden' name='by' value='{_h.escape(by)}'>"
@@ -279,5 +280,5 @@ def leave_act():
             f"{reason_box}<button class='{'a' if action == 'approve' else 'r'}'>{verb}</button></form>"))
     out, code = _decide(leave_id, by, action, str(src.get("reason") or "")[:300])
     if code == 200:
-        return _page("Leave", f"<h3>Done</h3><p>{who}'s leave for {when} was {'approved' if action == 'approve' else 'rejected'}. They have been told.</p>")
+        return _page("Leave", f"<h3>Done</h3><p>{who}'s {noun} for {when} was {'approved' if action == 'approve' else 'rejected'}. They have been told.</p>")
     return _page("Leave", f"<h3>Not done</h3><p>{_h.escape(out.get('error', 'error'))}</p>", code)

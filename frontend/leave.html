@@ -71,7 +71,7 @@ body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--txt); m
   </div>
 
   <div id="cal"></div>
-  <div class="ot-hint" style="margin-top:8px;">Click a weekday to apply for leave. Public holidays and work-from-home / office days are set by HR.</div>
+  <div class="ot-hint" style="margin-top:8px;">Click a weekday to apply for leave or work from home.Public holidays and work-from-home / office days are set by HR.</div>
 </div>
 
 <div class="modal-bg" id="apply-modal">
@@ -81,7 +81,7 @@ body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--txt); m
     <div class="mail-meta"><span>To</span><b id="apply-to"></b></div>
     <div style="display:flex;gap:8px;">
       <div style="flex:1"><label>Type</label>
-        <select id="apply-type" oninput="rebuildMail()"><option value="full">Full Day</option><option value="half">Half Day</option></select></div>
+        <select id="apply-type" oninput="rebuildMail()"><option value="full">Full Day Leave</option><option value="half">Half Day Leave</option><option value="wfh">Work From Home (no leave used)</option></select></div>
       <div style="flex:1"><label>From date</label><input type="date" id="apply-start" lang="en-GB" oninput="rebuildMail()" /></div>
       <div style="flex:1"><label>Until (optional)</label><input type="date" id="apply-end" lang="en-GB" oninput="rebuildMail()" /></div>
     </div>
@@ -165,8 +165,14 @@ async function loadCalendarEvents(startISO, endISO){
       out.push({source:"leave", title: info.leave_type === "half" ? "Half-day leave (approved)" : "On leave (approved)", start:ds, end:ds, style:"fill", color:"#f28b82", leave:info});
     else if (st === "leave_pending")
       out.push({source:"leave", title:`${half} applied — awaiting approval`, start:ds, end:ds, style:"ring", color:"#fb923c", leave:info, pending:true});
+    if (info.wfh){
+      const asked = info.wfh === "pending";
+      out.push({source:"leave", title: asked ? "WFH applied — awaiting approval" : "Work from home (approved)", start:ds, end:ds,
+        style: asked ? "ring" : "fill", color: asked ? "#fb923c" : "#6ea8fe",
+        leave:{leave_id: info.wfh_id, leave_type:"wfh"}, pending: asked});
+    }
     if (info.rejected)
-      out.push({source:"rejected", title:"Leave request rejected", start:ds, end:ds, style:"ring", color:"#9aa0a6", rejectedDay:true});
+      out.push({source:"rejected", title:"Request rejected", start:ds, end:ds, style:"ring", color:"#9aa0a6", rejectedDay:true});
     // a rejected request must not hide the day's real attendance: show both chips
     if (st === "full")
       out.push({source:"worked", title:`Full day worked${info.hours ? " ("+fmtHM(info.hours)+")" : ""}`, start:ds, end:ds, style:"dot", color:"#22d3a0"});
@@ -188,10 +194,10 @@ const cal = GCal.create({
   },
   onEventClick: ev => {
     if (ev.source === "rejected"){
-      toast(`Your leave request for ${ev.start} was rejected. Check WhatsApp/email for the reason, or apply again.`);
+      toast(`Your request for ${ev.start} was rejected. Check WhatsApp/email for the reason, or apply again.`);
     } else if (ev.source === "leave"){
       if (ev.pending) openCancelConfirm(ev.leave.leave_id, ev.start);
-      else showApprovedInfo(ev.start, ev.leave && ev.leave.leave_id);
+      else showApprovedInfo(ev.start, ev.leave && ev.leave.leave_id, ev.leave && ev.leave.leave_type === "wfh");
     } else if (ev.source === "team" && ev.teamDay){
       GCal.showTeamDay(ev.teamDay);
     } else if (ev.source === "event" && ev.raw){
@@ -262,7 +268,7 @@ async function loadPending(){
         ? ` — filed by ${esc(empName(p.created_by))}` : "";
       return `
       <div class="pending-row">
-        <span>${who}${filedBy} — ${esc(p.start_date)}${p.start_date!==p.end_date?" to "+esc(p.end_date):""} (${esc(p.leave_type)})${p.reason?" — "+esc(p.reason):""}</span>
+        <span>${who}${filedBy} — ${esc(p.start_date)}${p.start_date!==p.end_date?" to "+esc(p.end_date):""} (${esc({full:"full day leave", half:"half day leave", wfh:"work from home"}[p.leave_type] || p.leave_type)})${p.reason?" — "+esc(p.reason):""}</span>
         <span class="pending-actions">${IS_HR ? `
           <button class="btn-approve" onclick="decide(${p.id},'approve')">Approve</button>
           <button class="btn-reject" onclick="decide(${p.id},'reject')">Reject</button>` : '<span style="color:var(--muted);font-size:.75rem;">view only</span>'}
@@ -304,23 +310,25 @@ async function decide(id, action){
   }catch(e){ toast("Network error","err"); }
 }
 
-async function showApprovedInfo(dstr, leaveId){
+async function showApprovedInfo(dstr, leaveId, isWfh){
   const today = new Date().toISOString().slice(0,10);
   if (leaveId && dstr > today){
-    // your own approved leave that has not started yet can be cancelled
-    if (!confirm(`Cancel your approved leave for ${dstr}? Your balance is refunded and the approvers are told.`)) return;
+    // your own approved request that has not started yet can be cancelled
+    const ask = isWfh ? `Cancel your approved work from home for ${dstr}? The approvers are told.`
+                      : `Cancel your approved leave for ${dstr}? Your balance is refunded and the approvers are told.`;
+    if (!confirm(ask)) return;
     try{
       const r = await fetch(`${API}/api/leave/${leaveId}/cancel`, {
         method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({user_id: UID}),
       });
       const d = await r.json();
       if (!r.ok){ toast(d.error || "Couldn't cancel", "err"); return; }
-      toast("Leave cancelled");
+      toast(isWfh ? "Work from home cancelled" : "Leave cancelled");
       await loadBalance(); await renderCalendar();
     }catch(e){ toast("Network error","err"); }
     return;
   }
-  toast(`${dstr} is an approved leave day. Ask an approver (Noorish, Vidit or Kshitij) if it needs to change.`);
+  toast(`${dstr} is an approved ${isWfh ? "work from home" : "leave"} day. Ask an approver (Noorish, Vidit or Kshitij) if it needs to change.`);
 }
 
 let subjectTouched = false, bodyTouched = false;
@@ -337,22 +345,24 @@ function rebuildMail(){
   const start = document.getElementById("apply-start").value || pickedDate;
   let end = document.getElementById("apply-end").value || start;
   if (end < start) end = start;
-  const half = document.getElementById("apply-type").value === "half";
+  const type = document.getElementById("apply-type").value;
+  const subj = {half:"Half-day leave", wfh:"Work from home"}[type] || "Leave";
+  const ask = {half:"apply for a half day of leave", wfh:"work from home"}[type] || "apply for leave";
   const reason = document.getElementById("apply-reason").value.trim();
   const when = start === end ? prettyDate(start) : `${prettyDate(start)} to ${prettyDate(end)}`;
   const me = (empName(UID) || UID);
   if (!subjectTouched)
-    document.getElementById("apply-subject").value = `${half ? "Half-day leave" : "Leave"} request — ${me} (${when})`;
+    document.getElementById("apply-subject").value = `${subj} request — ${me} (${when})`;
   if (!bodyTouched)
     document.getElementById("apply-body").value =
-      `Hi ${HR_NAME},\n\nI would like to apply for ${half ? "a half day of leave" : "leave"} on ${when}.\n` +
+      `Hi ${HR_NAME},\n\nI would like to ${ask} on ${when}.\n` +
       (reason ? `\nReason: ${reason}\n` : "") + `\nThanks,\n${me}`;
 }
 
 function openApplyModal(dstr){
   pickedDate = dstr;
   subjectTouched = bodyTouched = false;
-  document.getElementById("apply-modal-date").textContent = "Apply for leave";
+  document.getElementById("apply-modal-date").textContent = "Apply for leave or work from home";
   document.getElementById("apply-from").textContent = `${empName(UID) || UID} <${myMail()}>`;
   document.getElementById("apply-to").textContent = `${HR_NAME} <${HR_MAIL}>, cc Vidit, Kshitij`;
   document.getElementById("apply-reason").value = "";
@@ -380,14 +390,14 @@ async function submitApply(){
     });
     const d = await r.json();
     if (!r.ok){ toast(d.error || "Failed to apply", "err"); return; }
-    toast("Leave request sent to Noorish for approval");
+    toast(`${leave_type === "wfh" ? "Work from home" : "Leave"} request sent to Noorish for approval`);
     closeApplyModal();
     renderCalendar();
   }catch(e){ toast("Network error","err"); }
 }
 
 async function openCancelConfirm(leaveId, dstr){
-  if (!confirm(`Cancel your pending leave request for ${dstr}?`)) return;
+  if (!confirm(`Cancel your pending request for ${dstr}?`)) return;
   try{
     const r = await fetch(`${API}/api/leave/${leaveId}/cancel`, {
       method:"POST", headers:{"Content-Type":"application/json"},

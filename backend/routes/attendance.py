@@ -711,9 +711,13 @@ def attendance_export_sheets():
     )
     task_counts = {(r[0], r[1]): (r[2] or 0, r[3] or 0) for r in cursor.fetchall()}
     cursor.execute(
-        "SELECT user_id, start_date, end_date FROM employee_leave WHERE status='approved'"
+        "SELECT user_id, start_date, end_date, COALESCE(leave_type,'full') FROM employee_leave "
+        "WHERE status='approved'"
     )
-    approved_leave_rows = cursor.fetchall()
+    _approved = cursor.fetchall()
+    # a person's own work-from-home request is not leave
+    approved_leave_rows = [(r[0], r[1], r[2]) for r in _approved if r[3] != "wfh"]
+    own_wfh_rows = [(r[0], r[1], r[2]) for r in _approved if r[3] == "wfh"]
     # HR's office calendar: public holidays + WFH / in-person office days.
     # {date: {"holiday": title|None, "modes": [labels]}} for weekday lookups.
     cal_by_day = {}
@@ -756,9 +760,18 @@ def attendance_export_sheets():
     def _is_holiday(dstr):
         return bool((cal_by_day.get(dstr) or {}).get("holiday"))
 
-    def _work_mode(dstr):
+    def _own_wfh(uid, dstr):
+        return any(u == uid and sd <= dstr <= ed for u, sd, ed in own_wfh_rows)
+
+    def _modes(uid, dstr):
+        modes = list((cal_by_day.get(dstr) or {}).get("modes") or [])
+        if _own_wfh(uid, dstr) and "Work from home" not in modes:
+            modes.append("Work from home")
+        return modes
+
+    def _work_mode(uid, dstr):
         slot = cal_by_day.get(dstr) or {}
-        bits = ([f"Holiday: {slot['holiday']}"] if slot.get("holiday") else []) + list(slot.get("modes") or [])
+        bits = ([f"Holiday: {slot['holiday']}"] if slot.get("holiday") else []) + _modes(uid, dstr)
         return " / ".join(bits)
 
     def _is_approved_leave_day(uid, dstr):
@@ -855,7 +868,7 @@ def attendance_export_sheets():
                                           is_holiday=_is_holiday(d))
         cin_obj, cout_obj = _parse_time_obj(cin), _parse_time_obj(cout)
         ws_all.append([_date.fromisoformat(d), cin_obj, cout_obj, format_user(uid),
-                       completed, carried, day_type, "", "", _work_mode(d)])
+                       completed, carried, day_type, "", "", _work_mode(uid, d)])
         r = ws_all.max_row
         ws_all.cell(row=r, column=1).number_format = DATE_FMT
         if cin_obj is not None:
@@ -943,7 +956,7 @@ def attendance_export_sheets():
                 completed, carried = task_counts.get((uid, dstr), (0, 0))
                 cin_obj, cout_obj = _parse_time_obj(cin), _parse_time_obj(cout)
                 ws.append([d, d.strftime("%A"), cin_obj, cout_obj,
-                          _hm(hrs), _hm(overtime), day_type, completed, carried, _work_mode(dstr)])
+                          _hm(hrs), _hm(overtime), day_type, completed, carried, _work_mode(uid, dstr)])
                 r = ws.max_row
                 ws.cell(row=r, column=1).number_format = DATE_FMT
                 if cin_obj is not None:
@@ -959,7 +972,7 @@ def attendance_export_sheets():
                     ws.cell(row=r, column=7).fill = fill
                 border_row(ws, r, 10)
                 counts[day_type] = counts.get(day_type, 0) + 1
-                is_wfh = "Work from home" in ((cal_by_day.get(dstr) or {}).get("modes") or [])
+                is_wfh = "Work from home" in _modes(uid, dstr)
                 if is_wfh:
                     counts["WFH"] += 1
                 # overtime done in the office: weekdays not marked work-from-home or holiday
@@ -1093,7 +1106,7 @@ def attendance_export_sheets():
                "(does not count against Attendance %)  |  "
                "Holiday = public holiday set on the office calendar (no check-in needed, not counted "
                "in working days or Attendance %)  |  "
-               "Work Mode column = what HR set that day: work from home / in-person office / holiday  |  "
+               "Work Mode column = work from home (HR's calendar or an approved request) / in-person office / holiday  |  "
                "Incomplete = checked in but no checkout was logged  |  "
                "In Progress = still checked in today, not final yet  |  "
                f"Overtime = hours worked beyond {_FULL_DAY_HOURS:g} on a day"),

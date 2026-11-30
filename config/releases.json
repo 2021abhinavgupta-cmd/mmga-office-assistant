@@ -145,5 +145,17 @@
       "4 badges show at a time (2 on a phone); swipe or scroll sideways to see the rest"
     ],
     "how": "Open the Dashboard, tap your own badge, then tap Check In or Check Out on the back."
+  },
+  {
+    "id": "2026-11-30-apply-for-work-from-home",
+    "date": "2026-11-30",
+    "title": "Apply for work from home",
+    "bullets": [
+      "The Calendar apply box now has a Work From Home option",
+      "Work from home goes to Noorish, Vidit and Kshitij for approval like leave",
+      "It uses no leave days, and you still check in and fill your standup as usual",
+      "Approved days show as work from home on the calendar"
+    ],
+    "how": "Open Calendar, click a day, choose Work From Home under Type, then Send request."
   }
 ]

@@ -2004,7 +2004,8 @@ _EMPLOYEE_TOOLS = [
                        "pass them as YYYY-MM-DD. For a single day, pass "
                        "the same date as start and end. Optionally pass "
                        "leave_type='half' for a half day (default is a "
-                       "full day).",
+                       "full day). Use leave_type='wfh' when the person wants "
+                       "to WORK FROM HOME: that is not leave and costs no days.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -2017,9 +2018,10 @@ _EMPLOYEE_TOOLS = [
                            "description": "Whose leave, if not your own — a teammate's name."},
                 "reason": {"type": "string",
                            "description": "Optional short note, e.g. 'sick', 'vacation'."},
-                "leave_type": {"type": "string", "enum": ["full", "half"],
+                "leave_type": {"type": "string", "enum": ["full", "half", "wfh"],
                                "description": "Optional -- 'half' for a half "
-                                              "day. Default is a full day."},
+                                              "day, 'wfh' for work from home. "
+                                              "Default is a full day of leave."},
             },
             "required": ["start_date", "end_date"],
         },
@@ -2677,7 +2679,7 @@ def _run_tool(name: str, tool_input: dict, identity: dict,
                 return ("(tell me the leave dates — e.g. 'today', 'tomorrow', "
                         "'Thu and Fri', or a range)")
             leave_type = str(ti.get("leave_type", "full")).strip().lower()
-            if leave_type not in ("full", "half"):
+            if leave_type not in ("full", "half", "wfh"):
                 leave_type = "full"
             try:
                 import leave_store
@@ -2695,6 +2697,10 @@ def _run_tool(name: str, tool_input: dict, identity: dict,
             names = " and ".join(_first(n) for n in
                                  [e["name"] for e in _active_employees()
                                   if e["id"] in leave_store.approvers_for(tid)]) or "the approvers"
+            if leave_type == "wfh":
+                return (f"Sent {whose} work from home for {span} to {names} for approval, "
+                        f"the first decision counts. It uses no leave days; "
+                        f"check-in and standup apply as usual.")
             out = (f"Sent {whose} leave for {span} to {names} for approval, "
                    f"the first decision counts. "
                    f"{'You' if tid == identity['id'] else tname} "

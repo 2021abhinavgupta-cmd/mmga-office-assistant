@@ -341,6 +341,9 @@
   let lastPt = { x: 200, y: 200 };
   document.addEventListener('click', e => { lastPt = { x: e.clientX, y: e.clientY }; }, true);
 
+  const teamStatus = p => p.wfh ? 'WFH' : 'on leave' + (p.half ? ' (half day)' : '');
+  const teamWord = people => people.every(p => p.wfh) ? 'WFH' : people.some(p => p.wfh) ? 'on leave / WFH' : 'on leave';
+
   /** leaves = [{name, start_date, end_date, leave_type}] -> one event per weekday that has anyone on leave.
    *  One person: "Nupur on leave"; several: "3 on leave" (click it for the names). */
   function teamLeaveEvents(leaves, color) {
@@ -348,7 +351,7 @@
     (leaves || []).forEach(l => {
       for (let d = parse(l.start_date); iso(d) <= l.end_date; d = addDays(d, 1)) {
         if (d.getDay() === 0 || d.getDay() === 6) continue;     // weekends do not need leave
-        (byDay[iso(d)] = byDay[iso(d)] || []).push({ name: String(l.name || '').split(' ')[0], half: l.leave_type === 'half' });
+        (byDay[iso(d)] = byDay[iso(d)] || []).push({ name: String(l.name || '').split(' ')[0], half: l.leave_type === 'half', wfh: l.leave_type === 'wfh' });
       }
     });
     return Object.entries(byDay).map(([ds, people]) => {
@@ -356,7 +359,7 @@
       const one = people.length === 1;
       return {
         source: 'team', start: ds, end: ds, style: 'fill', color, teamDay: { date: ds, people },
-        title: one ? `${people[0].name} on leave${people[0].half ? ' (half day)' : ''}` : `${people.length} on leave`,
+        title: one ? `${people[0].name} ${teamStatus(people[0])}` : `${people.length} ${teamWord(people)}`,
       };
     });
   }
@@ -381,8 +384,8 @@
 
   function showTeamDay(td) {
     const d = parse(td.date);
-    popList(`${DOW[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} - ${td.people.length} on leave`,
-            td.people.map(p => p.name + (p.half ? ' (half day)' : '')));
+    popList(`${DOW[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} - ${td.people.length} ${teamWord(td.people)}`,
+            td.people.map(p => p.name + (p.wfh ? ' (WFH)' : p.half ? ' (half day)' : '')));
   }
 
   window.GCal = { create, iso, parse, addDays, MONTHS, DOW, teamLeaveEvents, popList, showTeamDay };
