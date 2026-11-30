@@ -35,8 +35,8 @@ window.SOPS = {
       },
       {
         id: "refs", title: "Reference Hunt", kicker: "Steal like an artist", special: "vault",
-        req: { refs: 15, sources: 4 },
-        mission: "Collect at least 15 references from at least 4 different sources and log each one in the Reference Vault with what you would take from it.",
+        req: { refs: 5, sources: 4 },
+        mission: "Collect at least 5 references from at least 4 different sources and log each one in the Reference Vault with what you would take from it.",
         why: "Taste is built by looking. Designing before collecting references is how sites end up looking like templates.",
         deliverable: "A tagged reference vault and a shared Pinterest board.",
         tasks: [
