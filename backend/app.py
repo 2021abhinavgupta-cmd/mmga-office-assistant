@@ -142,6 +142,8 @@ from routes.mood import mood_bp
 app.register_blueprint(mood_bp)
 from routes.content_test import content_test_bp
 app.register_blueprint(content_test_bp)
+from routes.sop import sop_bp
+app.register_blueprint(sop_bp)
 
 
 @app.route("/l/<code>")

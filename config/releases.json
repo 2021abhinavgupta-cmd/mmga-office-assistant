@@ -157,5 +157,17 @@
       "Approved days show as work from home on the calendar"
     ],
     "how": "Open Calendar, click a day, choose Work From Home under Type, then Send request."
+  },
+  {
+    "id": "2026-11-30-sop-arcade-the-website-build-playbook",
+    "date": "2026-11-30",
+    "title": "SOP Arcade: the website build playbook",
+    "bullets": [
+      "A new page that walks you through building a website, stage by stage",
+      "Start with references from Awwwards, Framer, Pinterest and 21st.dev, then build taste, then design and develop",
+      "Earn XP, level up from Intern to Site of the Year, and unlock badges",
+      "Finish by scoring your site the way the Awwwards jury does, and see the team Hall of Fame"
+    ],
+    "how": "Open Dashboard, then For You > SOP Arcade. Type your project name and click Start quest."
   }
 ]
