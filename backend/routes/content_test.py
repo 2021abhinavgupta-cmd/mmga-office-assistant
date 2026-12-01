@@ -9,18 +9,25 @@ who review it (Kshitij and Noorish by default) as an emailed Excel sheet.
 """
 import json
 import logging
+import os
 import re
+import secrets
 import threading
 
 from flask import Blueprint, jsonify, request
 
+import db
 from db import get_connection
+from extensions import limiter
 
 logger = logging.getLogger(__name__)
 content_test_bp = Blueprint("content_test", __name__)
 
 DEFAULT_RECIPIENTS = ["emp004", "emp009"]   # Kshitij, Noorish
 MAX_BODY_CHARS = 200_000
+RESUME_MAX_BYTES = 5 * 1024 * 1024
+_RESUME_TYPES = {".pdf": (b"%PDF",), ".docx": (b"PK\x03\x04",), ".doc": (b"\xd0\xcf\x11\xe0",)}
+_RESUME_ID = re.compile(r"^[0-9a-f]{32}\.(pdf|docx|doc)$")
 CHUNK = 3400
 _STATUS_LABEL = {
     "answered": "answered",
@@ -47,10 +54,11 @@ def _ensure():
             partial INTEGER DEFAULT 0,
             submitted_at TEXT DEFAULT CURRENT_TIMESTAMP
         )""")
-        try:
-            conn.execute("ALTER TABLE content_test_submissions ADD COLUMN result_json TEXT")
-        except Exception:
-            pass                                   # column already there
+        for col in ("result_json TEXT", "portfolio_url TEXT", "resume_file TEXT", "resume_name TEXT"):
+            try:
+                conn.execute("ALTER TABLE content_test_submissions ADD COLUMN " + col)
+            except Exception:
+                pass                               # column already there
     conn.close()
 
 
@@ -80,6 +88,41 @@ def _recipients():
     except Exception:
         logger.debug("content_test: recipient lookup failed", exc_info=True)
     return ids
+
+
+def _resume_dir():
+    d = os.path.join(os.path.dirname(os.path.abspath(db.DB_PATH)), "content_test_resumes")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _clean_url(v):
+    """A portfolio link: http(s) only, no spaces. Returns '' when it is not usable."""
+    u = str(v or "").strip()[:300]
+    if u and not re.match(r"^https?://", u, re.I):
+        u = "https://" + u
+    return u if re.match(r"^https?://[^\s/]+\.[^\s/]+", u, re.I) else ""
+
+
+@content_test_bp.route("/api/content-test-resume", methods=["POST"])
+@limiter.limit("10 per minute")
+def upload_content_test_resume():
+    """Public: a candidate uploads a resume (pdf/doc/docx, up to 5 MB). Returns an id to send with the test."""
+    f = request.files.get("resume")
+    if not f or not f.filename:
+        return jsonify({"success": False, "error": "Choose a file"}), 400
+    ext = os.path.splitext(f.filename)[1].lower()
+    if ext not in _RESUME_TYPES:
+        return jsonify({"success": False, "error": "Resume must be a PDF, DOC or DOCX file"}), 400
+    data = f.read(RESUME_MAX_BYTES + 1)
+    if len(data) > RESUME_MAX_BYTES:
+        return jsonify({"success": False, "error": "Resume must be 5 MB or smaller"}), 413
+    if not any(data.startswith(m) for m in _RESUME_TYPES[ext]):
+        return jsonify({"success": False, "error": "That file does not look like a real " + ext[1:].upper()}), 400
+    rid = secrets.token_hex(16) + ext
+    with open(os.path.join(_resume_dir(), rid), "wb") as out:
+        out.write(data)
+    return jsonify({"success": True, "resume_id": rid, "name": _clean(os.path.basename(f.filename), 120)})
 
 
 def _clean(v, n):
@@ -222,7 +265,7 @@ def safe_name(name):
     return f"Content_test_{base[:40]}.xlsx"
 
 
-def notify(name, email, attempt, answers, meta, partial, sub_id=None, result=None):
+def notify(name, email, attempt, answers, meta, partial, sub_id=None, result=None, portfolio="", resume_id="", resume_name=""):
     """Score the test, keep the result, email the result sheet to the reviewers (no WhatsApp, no client mail)."""
     try:
         if result is None:
@@ -243,15 +286,24 @@ def notify(name, email, attempt, answers, meta, partial, sub_id=None, result=Non
         body = (f"{name} has taken the content writing test.\n\n"
                 + (f"RESULT: {result.get('score')} / 100 — {result.get('verdict')}\n{result.get('reason')}\n\n" if result else "")
                 + f"Email: {email}\n"
-                f"Attempt: {attempt}\n"
+                + (f"Portfolio: {portfolio}\n" if portfolio else "")
+                + ("Resume: attached\n" if resume_id else "")
+                + f"Attempt: {attempt}\n"
                 f"Answered: {done} of {len(qs)}\n"
                 f"Left the tab: {tabs} time(s)\n"
                 f"Paste / copy attempts: {pastes}\n"
                 + (f"\nINCOMPLETE: {(meta or {}).get('reason') or 'the page was closed before the end'}\n" if partial else "")
                 + "\nThe full answers are in the attached Excel sheet.")
+        atts = [(safe_name(name), data, XLSX_MIME)]
+        if resume_id and _RESUME_ID.match(resume_id):
+            try:
+                with open(os.path.join(_resume_dir(), resume_id), "rb") as fh:
+                    atts.append((resume_name or ("Resume" + os.path.splitext(resume_id)[1]),
+                                 fh.read(), "application/octet-stream"))
+            except Exception:
+                logger.warning("content_test: could not attach resume %s", resume_id)
         mailer.send(to, f"Content writing test: {name}" + (" (incomplete)" if partial else ""), body,
-                    reply_to=email, from_name="Lumina",
-                    attachments=[(safe_name(name), data, XLSX_MIME)])
+                    reply_to=email, from_name="Lumina", attachments=atts)
         logger.info("content_test: emailed result for %s to %s", name, to)
     except Exception:
         logger.exception("content_test: notify failed")
@@ -309,6 +361,13 @@ def submit_content_test():
             meta = {}
         partial = bool(data.get("partial"))
         form_id = _clean(data.get("form_id"), 60) or "content_writing_test"
+        portfolio = _clean_url(data.get("portfolio_url"))
+        resume_id = str(data.get("resume_id") or "")
+        if not _RESUME_ID.match(resume_id) or not os.path.isfile(os.path.join(_resume_dir(), resume_id)):
+            resume_id = ""
+        resume_name = _clean(data.get("resume_name"), 120) if resume_id else ""
+        if not resume_id and not portfolio:
+            return jsonify({"success": False, "error": "Add your resume or a portfolio link"}), 400
         _ensure()
         conn = get_connection()
         try:
@@ -323,9 +382,10 @@ def submit_content_test():
                 (email, form_id)).fetchone()[0] + 1
             with conn:
                 cur = conn.execute(
-                    "INSERT INTO content_test_submissions (run_id, form_id, candidate_name, email, answers_json, meta_json, partial) "
-                    "VALUES (?,?,?,?,?,?,?)",
-                    (run_id or None, form_id, name, email, json.dumps(answers), json.dumps(meta), 1 if partial else 0))
+                    "INSERT INTO content_test_submissions (run_id, form_id, candidate_name, email, answers_json, meta_json, partial, "
+                    "portfolio_url, resume_file, resume_name) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    (run_id or None, form_id, name, email, json.dumps(answers), json.dumps(meta), 1 if partial else 0,
+                     portfolio, resume_id, resume_name))
                 sub_id = cur.lastrowid
         finally:
             conn.close()
@@ -336,7 +396,8 @@ def submit_content_test():
                 result = _score_and_save(sub_id, answers, meta)
             except Exception:
                 logger.exception("content_test: scoring failed")
-        threading.Thread(target=notify, args=(name, email, attempt, answers, meta, partial, sub_id, result), daemon=True).start()
+        threading.Thread(target=notify, args=(name, email, attempt, answers, meta, partial, sub_id, result, portfolio, resume_id, resume_name),
+                         daemon=True).start()
         out = {"success": True}
         if result:
             out["result"] = _candidate_view(result, answers, meta)
@@ -353,7 +414,7 @@ def list_content_test_submissions():
         return jsonify({"error": "Unauthorized"}), 403
     _ensure()
     conn = get_connection()
-    rows = conn.execute("SELECT id, form_id, candidate_name, email, answers_json, meta_json, partial, submitted_at, result_json "
+    rows = conn.execute("SELECT id, form_id, candidate_name, email, answers_json, meta_json, partial, submitted_at, result_json, portfolio_url, resume_name "
                         "FROM content_test_submissions ORDER BY id DESC").fetchall()
     conn.close()
     import content_test_key as key
@@ -386,7 +447,8 @@ def list_content_test_submissions():
             q["suggested"] = ((result or {}).get("scores", {}).get(q.get("id")) or {}).get("s")
             q["why"] = ((result or {}).get("scores", {}).get(q.get("id")) or {}).get("why", "")
         out.append({"id": r[0], "form_id": r[1], "name": r[2], "email": r[3], "answers": answers,
-                    "meta": meta, "partial": bool(r[6]), "submitted_at": r[7], "summary": summary, "result": result})
+                    "meta": meta, "partial": bool(r[6]), "submitted_at": r[7], "summary": summary, "result": result,
+                    "portfolio_url": r[9] or "", "resume_name": r[10] or ""})
     return jsonify({"success": True, "submissions": out})
 
 
@@ -428,3 +490,25 @@ def download_content_test_xlsx(sub_id):
     data = build_xlsx(row[0], row[1], attempt, json.loads(row[2] or "{}"), json.loads(row[3] or "{}"), bool(row[4]), saved)
     return Response(data, mimetype=XLSX_MIME,
                     headers={"Content-Disposition": f"attachment;filename={safe_name(row[0])}"})
+
+
+@content_test_bp.route("/api/content-test-submissions/<int:sub_id>/resume", methods=["GET"])
+def download_content_test_resume(sub_id):
+    from flask import Response
+    from routes.auth import _verify_session
+    if not _verify_session(request.cookies.get("session_token", "")):
+        return jsonify({"error": "Unauthorized"}), 403
+    _ensure()
+    conn = get_connection()
+    row = conn.execute("SELECT resume_file, resume_name FROM content_test_submissions WHERE id=?", (sub_id,)).fetchone()
+    conn.close()
+    if not row or not row[0] or not _RESUME_ID.match(row[0]):
+        return jsonify({"error": "No resume"}), 404
+    path = os.path.join(_resume_dir(), row[0])
+    if not os.path.isfile(path):
+        return jsonify({"error": "File missing"}), 404
+    with open(path, "rb") as fh:
+        body = fh.read()
+    name = re.sub(r"[^A-Za-z0-9._ -]", "_", row[1] or row[0])
+    return Response(body, mimetype="application/octet-stream",
+                    headers={"Content-Disposition": 'attachment;filename="' + name + '"'})

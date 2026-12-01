@@ -599,6 +599,15 @@ input,textarea{-webkit-user-select:text;user-select:text}
               <label for="email">Email Address <span class="required">*</span></label>
               <input type="email" id="email" class="q-input" required placeholder="e.g. riya@gmail.com" autocomplete="email">
             </div>
+            <div class="q-group">
+              <label for="resume_file">Resume <span class="required">*</span> <span style="color:var(--muted);font-weight:400">(PDF, DOC or DOCX, up to 5 MB)</span></label>
+              <input type="file" id="resume_file" class="q-input" accept=".pdf,.doc,.docx,application/pdf">
+              <div id="resume_status" style="font-size:.82rem;margin-top:6px;color:var(--muted)"></div>
+            </div>
+            <div class="q-group">
+              <label for="portfolio_url">Or a portfolio link <span style="color:var(--muted);font-weight:400">(add a resume or a link, at least one is needed)</span></label>
+              <input type="url" id="portfolio_url" class="q-input" placeholder="e.g. https://riyasharma.com or a Drive / Behance link" autocomplete="url">
+            </div>
           </div>
 
           <div class="q-nav" id="q-nav">
@@ -1110,8 +1119,30 @@ input,textarea{-webkit-user-select:text;user-select:text}
   // ----- your details: live into the stack's first card -----
   function details() {
     const company = $('company_name').value.trim(), email = $('email').value.trim();
-    return { company, email, valid: !!company && !!email && $('email').checkValidity() };
+    return { company, email, valid: !!company && !!email && $('email').checkValidity() && proofOk() };
   }
+  // resume or portfolio link: at least one is compulsory
+  const RES = { id: '', name: '', busy: false };
+  const portfolioVal = () => $('portfolio_url').value.trim();
+  const portfolioOk = () => /^(https?:\/\/)?[^\s\/]+\.[^\s\/]+/i.test(portfolioVal());
+  const proofOk = () => !!RES.id || portfolioOk();
+  $('resume_file').addEventListener('change', async () => {
+    const f = $('resume_file').files[0], st = $('resume_status');
+    RES.id = ''; RES.name = '';
+    if (!f) { st.textContent = ''; syncDetails(); return; }
+    if (!/\.(pdf|docx?)$/i.test(f.name)) { st.style.color = '#ff6b6b'; st.textContent = 'Please choose a PDF, DOC or DOCX file.'; $('resume_file').value = ''; syncDetails(); return; }
+    if (f.size > 5 * 1024 * 1024) { st.style.color = '#ff6b6b'; st.textContent = 'That file is over 5 MB.'; $('resume_file').value = ''; syncDetails(); return; }
+    st.style.color = 'var(--muted)'; st.textContent = 'Uploading...'; RES.busy = true;
+    try {
+      const fd = new FormData(); fd.append('resume', f);
+      const r = await fetch(`${API}/api/content-test-resume`, { method: 'POST', body: fd });
+      const d = await r.json();
+      if (d.success) { RES.id = d.resume_id; RES.name = d.name || f.name; st.style.color = '#3ecf8e'; st.textContent = 'Uploaded: ' + RES.name; }
+      else { st.style.color = '#ff6b6b'; st.textContent = d.error || 'Upload failed. Try again, or add a portfolio link.'; $('resume_file').value = ''; }
+    } catch (_) { st.style.color = '#ff6b6b'; st.textContent = 'Upload failed. Try again, or add a portfolio link.'; $('resume_file').value = ''; }
+    RES.busy = false; syncDetails();
+  });
+  $('portfolio_url').addEventListener('input', () => syncDetails());
   function syncDetails() {
     const d = details();
     if (stack) stack.setDetails(d);
@@ -1129,6 +1160,11 @@ input,textarea{-webkit-user-select:text;user-select:text}
       showToast('Please fill in your name and email first.', true);
       if (mode === 'details' && scene === 'form') bad.reportValidity();
       else { show(0, true); setTimeout(() => bad.reportValidity(), 1000); }
+    }
+    if (!bad && !proofOk()) {
+      showToast(RES.busy ? 'Your resume is still uploading. Wait a moment.' : 'Please add your resume or a portfolio link.', true);
+      if (!(mode === 'details' && scene === 'form')) show(0, true);
+      return false;
     }
     return !bad;
   }
@@ -1324,7 +1360,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
       answers[q.id] = a.text;
       qs.push({ id: q.id, label: q.label, seconds: r.seconds, used: r.used, status: r.status, pastes: r.pastes, fields: a.fields, variant: q.variant || null });
     });
-    return { form_id: formId, run_id: T.run, name: $('company_name').value.trim(), email: $('email').value.trim(), answers, meta: { questions: qs, reason: reason || '' }, partial: !!partial };
+    return { form_id: formId, run_id: T.run, name: $('company_name').value.trim(), email: $('email').value.trim(), portfolio_url: portfolioVal(), resume_id: RES.id, resume_name: RES.name, answers, meta: { questions: qs, reason: reason || '' }, partial: !!partial };
   }
   const persist = () => { if (T.started && !T.done) saveLocal({ state: 'running', payload: payload(true, 'the page was closed or reloaded during the test') }); };
 
@@ -1560,6 +1596,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
   async function submitForm() {
     const name = $('company_name').value.trim(), email = $('email').value.trim();
     if (!name || !email || !$('email').checkValidity()) { showToast('Please fill in your name and a valid email.', true); return; }
+    if (!proofOk()) { showToast('Please add your resume or a portfolio link.', true); return; }
     concludeCurrent();
     T.done = true; stopTimer();
     const btn = $('nextBtn');
