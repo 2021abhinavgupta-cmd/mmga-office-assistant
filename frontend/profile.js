@@ -73,10 +73,105 @@
     return node;
   }
 
+  const REDUCED = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const STREAK_GOALS = [3, 7, 14, 30, 60, 100];
+  let firstLoad = true;
+
+  // Counts a number up (or down) so a change is seen, not just shown.
+  function countUp(node, from, to, format) {
+    if (REDUCED || from === to) { node.textContent = format(to); return; }
+    const start = performance.now(), span = 900;
+    const tick = (now) => {
+      const t = Math.min(1, (now - start) / span);
+      node.textContent = format(Math.round(from + (to - from) * (1 - Math.pow(1 - t, 3))));
+      if (t < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  const todayIST = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+
+  function confetti(count) {
+    if (REDUCED) return;
+    const colors = ["#ee6a1f", "#ffb27a", "#ece2cf", "#d9a441", "#8a63c9", "#3fd06b"];
+    for (let i = 0; i < count; i++) {
+      const bit = el("span", "confetti");
+      bit.style.left = Math.random() * 100 + "vw";
+      bit.style.background = colors[i % colors.length];
+      bit.style.setProperty("--x", (Math.random() * 240 - 120) + "px");
+      bit.style.setProperty("--r", (Math.random() * 900 - 450) + "deg");
+      bit.style.setProperty("--t", (2.4 + Math.random() * 1.8) + "s");
+      bit.style.setProperty("--d", Math.random() * .7 + "s");
+      document.body.append(bit);
+      setTimeout(() => bit.remove(), 5200);
+    }
+  }
+
+  function toast(text) {
+    const t = el("div", "pop-toast", text);
+    t.setAttribute("role", "status");
+    document.body.append(t);
+    setTimeout(() => t.remove(), 4300);
+  }
+
+  function levelUp(p, lines) {
+    const veil = el("div", "cele");
+    const card = el("div", "cele-card");
+    const close = el("button", null, "Keep going");
+    card.append(el("small", null, "LEVEL UP"), el("h2", null, "LVL " + p.level.level),
+      el("div", "lv", p.level.name));
+    lines.forEach((t) => card.append(el("p", null, t)));
+    card.append(close);
+    veil.append(card);
+    const done = () => { veil.remove(); document.removeEventListener("keydown", esc); };
+    const esc = (ev) => { if (ev.key === "Escape") done(); };
+    veil.addEventListener("click", done);
+    document.addEventListener("keydown", esc);
+    document.body.append(veil);
+    close.focus();
+    confetti(70);
+  }
+
+  // What changed since this person last opened the page. Only on their own profile.
+  function readSeen(p) {
+    if (p.view !== "own") return { before: null, now: null };
+    const key = "lumina_profile_seen_" + p.user_id;
+    let before = null;
+    try { before = JSON.parse(localStorage.getItem(key)); } catch (e) { before = null; }
+    if (before && typeof before.xp !== "number") before = null;
+    const now = { xp: p.level.xp, level: p.level.level,
+      badges: p.badges.filter((b) => b.earned).map((b) => b.code) };
+    try { localStorage.setItem(key, JSON.stringify(now)); } catch (e) { /* none */ }
+    return { before, now };
+  }
+
+  function celebrate(p, seen) {
+    if (p.view !== "own") return;
+    const demo = new URLSearchParams(location.search).get("celebrate") === "1";
+    if (!seen.before && !demo) return;
+    const b = seen.before || { xp: 0, level: 0, badges: [] };
+    const gained = demo ? 0 : seen.now.xp - b.xp;
+    const fresh = demo ? [] : p.badges.filter((x) => x.earned && !(b.badges || []).includes(x.code));
+    if (demo || seen.now.level > b.level) {
+      const lines = [];
+      if (gained > 0) lines.push("+" + num(gained) + " XP since your last visit");
+      fresh.forEach((x) => lines.push("Badge unlocked: " + x.name));
+      const prize = p.rewards.find((r) => r.level === p.level.level);
+      if (prize) lines.push("Reward at this level: " + prize.title + ". Founders still decide, it is not promised.");
+      setTimeout(() => levelUp(p, lines), 500);
+    } else if (gained > 0 || fresh.length) {
+      const parts = [];
+      if (gained > 0) parts.push("+" + num(gained) + " XP");
+      fresh.forEach((x) => parts.push("Badge unlocked: " + x.name));
+      setTimeout(() => { toast(parts.join("   "));
+        if (gained > 0) confetti(24); }, 600);
+    }
+  }
+
   const initials = (name) => name.split(/\s+/).map((w) => w[0] || "").join("").slice(0, 2).toUpperCase();
   const num = (n) => Number(n).toLocaleString("en-IN");
 
-  function renderHero(p) {
+  function renderHero(p, before) {
     const own = p.view === "own";
     document.title = (own ? "My Profile" : p.name) + " | Lumina";
     $("page-title").textContent = own ? "My Profile" : p.name;
@@ -102,10 +197,22 @@
     $("xp").hidden = p.view === "public";
     if (p.view !== "public") {
       const lv = p.level;
-      const share = lv.next === null ? 1 : (lv.xp - lv.floor) / (lv.next - lv.floor);
-      $("xp-fill").style.width = Math.max(0, Math.min(1, share)) * 100 + "%";
-      $("xp-text").textContent = lv.next === null
-        ? num(lv.xp) + " XP, top level" : num(lv.xp) + " / " + num(lv.next) + " XP";
+      const shareOf = (xp) => lv.next === null ? 1
+        : Math.max(0, Math.min(1, (xp - lv.floor) / (lv.next - lv.floor)));
+      const moved = before && before.xp !== lv.xp;
+      const startShare = !moved ? shareOf(lv.xp) : before.level === lv.level ? shareOf(before.xp) : 0;
+      const fill = $("xp-fill");
+      fill.style.transition = "none";
+      fill.style.width = startShare * 100 + "%";
+      void fill.offsetWidth;
+      fill.style.transition = "";
+      requestAnimationFrame(() => { fill.style.width = shareOf(lv.xp) * 100 + "%"; });
+      const label = (v) => lv.next === null ? num(v) + " XP, top level" : num(v) + " / " + num(lv.next) + " XP";
+      countUp($("xp-text"), moved ? before.xp : lv.xp, lv.xp, label);
+      let more = $("xp-more");
+      if (!more) { more = el("p", "xp-more"); more.id = "xp-more"; $("xp").append(more); }
+      const upcoming = p.levels.find((l) => l.level === lv.level + 1);
+      more.textContent = upcoming ? num(lv.next - lv.xp) + " XP to reach " + upcoming.name : "You reached the top level";
     }
   }
 
@@ -125,11 +232,35 @@
       ["flame", num(s.streak), "Day Streak"],
       ["people", rank ? "#" + rank : "-", "Team Rank (This Month)"],
     ];
-    $("stats").replaceChildren(...cells.map(([name, value, label]) => {
+    const goal = STREAK_GOALS.find((g) => g > s.streak);
+    const helps = [
+      "Missions Completed: every task you ticked done in Daily Standup, all time. A confirmed one also earns XP.",
+      "On-Time Delivery: of your finished tasks that had a due date, the share you finished on or before it.",
+      "Day Streak: working days in a row that you checked in. Weekends, holidays and approved leave do not break it. "
+        + (goal ? "Next goal: " + goal + " days." : "You passed every streak goal."),
+      "Team Rank: your place among the team this month, ordered by XP earned this month. It shows a dash until you earn your first XP of the month.",
+    ];
+    $("stat-help").hidden = true;
+    $("stats").replaceChildren(...cells.map(([name, value, label], i) => {
       const box = el("div", "stat");
+      box.tabIndex = 0;
+      box.setAttribute("role", "button");
+      box.title = "Tap to learn what this means";
       const words = el("div");
-      words.append(el("b", null, value), el("span", null, label));
+      const big = el("b", null, value);
+      if (firstLoad && (i === 0 || i === 2)) countUp(big, 0, Number(String(value).replace(/,/g, "")) || 0, num);
+      words.append(big, el("span", null, label));
       box.append(icon(name), words);
+      const toggle = () => {
+        const same = box.classList.contains("on");
+        document.querySelectorAll(".stat.on").forEach((n) => n.classList.remove("on"));
+        $("stat-help").hidden = same;
+        if (!same) { box.classList.add("on"); $("stat-help").textContent = helps[i]; }
+      };
+      box.addEventListener("click", toggle);
+      box.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(); }
+      });
       return box;
     }));
 
@@ -153,13 +284,179 @@
     const list = p.badges.map((b) => {
       const earned = p.view === "public" || b.earned;
       const card = el("div", "badge" + (earned ? "" : " locked"));
+      card.tabIndex = 0;
+      card.setAttribute("role", "button");
       const picture = art(el("div", "art"), "badge-" + b.code + ".png");
       if (!earned) picture.append(el("em", null, badgeStatus(b, earned)));
-      card.title = badgeStatus(b, earned);
+      card.title = "Tap for details";
       card.append(picture, el("strong", null, b.name), el("p", null, b.description));
+      if (p.view !== "public") {
+        if (!earned && b.auto && b.target) {
+          const track = el("div", "badge-track");
+          const fill = el("i");
+          fill.style.width = Math.round(100 * b.current / b.target) + "%";
+          track.append(fill);
+          card.append(track);
+        }
+        card.append(el("span", "badge-state", earned ? "Unlocked" : b.auto ? b.current + " of " + b.target : "From founders"));
+      }
+      const open = () => showBadge(p, b, earned);
+      card.addEventListener("click", open);
+      card.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); open(); }
+      });
       return card;
     });
     $("badges").replaceChildren(...(list.length ? list : [el("p", "small", "No badges yet.")]));
+  }
+
+  function showBadge(p, b, earned) {
+    $("detail-title").textContent = b.name;
+    const lines = [b.description + "."];
+    if (earned && b.earned_on) lines.push("Earned on " + b.earned_on + ".");
+    if (b.reason) lines.push("Reason: " + b.reason + ".");
+    if (!earned && !b.auto) lines.push("Founders award this one when they see it. It gives " + ((p.rules && p.rules.badge_xp) || 500) + " XP.");
+    if (!earned && b.auto) lines.push("It unlocks by itself. Keep going, the bar below shows how close you are.");
+    $("detail-text").textContent = lines.join(" ");
+    const track = !earned && b.auto && b.target;
+    $("detail-bar").hidden = !track;
+    $("detail-count").textContent = track ? b.current + " of " + b.target : earned ? "Unlocked" : "";
+    if (track) $("detail-fill").style.width = Math.round(100 * b.current / b.target) + "%";
+    $("detail").showModal();
+  }
+
+  // Quests are goals read from numbers the page already has. They never create XP.
+  function buildQuests(p) {
+    const s = p.stats, lv = p.level, r = p.rules, quests = [];
+    const today = todayIST();
+    const got = p.xp_log.filter((e) => !e.voided_reason && String(e.awarded_on).slice(0, 10) === today)
+      .reduce((a, e) => a + (e.points || 0), 0);
+    const cap = r.task_xp * r.daily_task_cap;
+    quests.push({ icon: "bolt", title: "Daily XP", cur: Math.min(got, cap), max: cap, unit: "XP",
+      line: got >= cap ? "Daily limit reached. Back tomorrow." : "Confirmed tasks today",
+      chip: "+" + r.task_xp + " each", done: got >= cap,
+      how: "Finish a task a teammate assigned you and ask them to tap Confirm. Each confirmed task gives " +
+        r.task_xp + " XP, up to " + r.daily_task_cap + " a day." });
+
+    const upcoming = p.levels.find((l) => l.level === lv.level + 1);
+    if (upcoming) {
+      const need = lv.next - lv.xp;
+      quests.push({ icon: "star", title: "Reach " + upcoming.name, cur: lv.xp - lv.floor, max: lv.next - lv.floor, unit: "XP",
+        line: num(need) + " XP to go", chip: "Level " + upcoming.level, done: false,
+        how: "About " + Math.ceil(need / r.task_xp) + " more confirmed task" + (Math.ceil(need / r.task_xp) === 1 ? "" : "s") +
+          " (" + r.task_xp + " XP each). Founder badges give " + r.badge_xp + " XP." });
+    } else {
+      quests.push({ icon: "star", title: "Top level", cur: 1, max: 1, unit: "", line: "You are a Legend", chip: "Done", done: true,
+        how: "There is no higher level. Keep your streak and badges going." });
+    }
+
+    const goal = STREAK_GOALS.find((g) => g > s.streak);
+    quests.push({ icon: "flame", title: "Keep the streak", cur: s.streak, max: goal || s.streak || 1, unit: "days",
+      line: goal ? (goal - s.streak) + " more day" + (goal - s.streak === 1 ? "" : "s") + " to " + goal : "Every goal passed",
+      chip: "Streak", done: !goal,
+      how: "Check in on every working day. Weekends, holidays and approved leave do not break it." });
+
+    const open = p.badges.filter((b) => b.auto && !b.earned && b.target);
+    open.sort((a, b) => b.current / b.target - a.current / a.target);
+    if (open.length) {
+      const b = open[0];
+      quests.push({ icon: "check", title: b.name, cur: b.current, max: b.target, unit: "",
+        line: b.description, chip: "Badge", done: false,
+        how: "Closest badge to unlock: " + b.current + " of " + b.target + ". It unlocks by itself, no one has to approve it." });
+    } else {
+      const m = s.month;
+      quests.push({ icon: "target", title: "Month goal", cur: m.done, max: m.total || 1, unit: "",
+        line: m.total ? (m.total - m.done) + " more mission" + (m.total - m.done === 1 ? "" : "s") + " this month" : "No missions yet",
+        chip: "Month", done: m.total > 0 && m.done >= m.total,
+        how: "Missions are the tasks on your daily standup this month. Tick them done as you finish." });
+    }
+    return quests;
+  }
+
+  function renderQuests(p) {
+    $("quest-list").replaceChildren(...buildQuests(p).map((q) => {
+      const card = el("div", "quest" + (q.done ? " done" : ""));
+      card.tabIndex = 0;
+      card.setAttribute("role", "button");
+      const ico = el("span", "quest-ico");
+      ico.append(icon(q.done ? "check" : q.icon));
+      const top = el("div", "quest-top");
+      top.append(ico, el("b", null, q.title));
+      const bar = el("div", "bar");
+      const fill = el("i");
+      fill.style.width = "0%";
+      bar.append(fill);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        fill.style.width = Math.max(0, Math.min(1, q.cur / (q.max || 1))) * 100 + "%";
+      }));
+      const count = el("div", "count-line");
+      count.append(el("span", null, num(q.cur) + " / " + num(q.max) + (q.unit ? " " + q.unit : "")), el("span", "chip", q.chip));
+      card.append(top, el("div", "line", q.line), bar, count, el("div", "how", q.how));
+      const toggle = () => card.classList.toggle("open");
+      card.addEventListener("click", toggle);
+      card.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(); }
+      });
+      return card;
+    }));
+  }
+
+  function renderJourney(p) {
+    const lv = p.level;
+    const prize = Object.fromEntries(p.rewards.map((r) => [r.level, r]));
+    const show = (L, li) => {
+      document.querySelectorAll(".stop.sel").forEach((n) => n.classList.remove("sel"));
+      li.classList.add("sel");
+      const bits = [];
+      if (L.level < lv.level) bits.push("You passed " + L.name + ".");
+      else if (L.level === lv.level) bits.push("You are here: " + L.name + ". " +
+        (lv.next === null ? "This is the top." : num(lv.next - lv.xp) + " XP to the next level."));
+      else bits.push(L.name + " needs " + num(L.xp) + " XP in total. You need " + num(Math.max(0, L.xp - lv.xp)) + " more.");
+      const r = prize[L.level];
+      if (r) bits.push("Reward: " + r.title + ". " + (r.state === "proposed" ? "Proposed, not promised. Founders decide."
+        : STATE_TEXT[r.state] + "."));
+      $("path-detail").textContent = bits.join(" ");
+    };
+    let current = null;
+    $("path").replaceChildren(...p.levels.map((L) => {
+      const state = L.level < lv.level ? "past" : L.level === lv.level ? "now" : "ahead";
+      const li = el("li", "stop " + state);
+      li.tabIndex = 0;
+      const node = el("span", "node");
+      if (state === "past") node.append(icon("check")); else node.textContent = L.level;
+      li.append(node, el("b", null, L.name), el("span", "xp", num(L.xp) + " XP"));
+      if (prize[L.level]) {
+        const chip = el("span", "prize");
+        chip.append(icon("gift"), document.createTextNode("Reward"));
+        li.append(chip);
+      }
+      li.addEventListener("click", () => show(L, li));
+      li.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); show(L, li); }
+      });
+      if (state === "now") current = [L, li];
+      return li;
+    }));
+    if (current) show(current[0], current[1]);
+  }
+
+  function renderPlay() {
+    const r = (profile && profile.rules) || { task_xp: 100, daily_task_cap: 3, badge_xp: 500 };
+    const steps = [
+      ["Do the work", "Finish your tasks in Daily Standup and tick them done."],
+      ["A teammate confirms", "The person who gave you the task taps Confirm on their profile page. Vidit or Kshitij can confirm too. Nobody confirms their own work."],
+      ["You earn XP", r.task_xp + " XP for each confirmed task, up to " + r.daily_task_cap + " tasks a day (" + r.task_xp * r.daily_task_cap + " XP)."],
+      ["Level up", "XP fills your bar. There are 8 levels, from Starter to Legend. Levels 6, 7 and 8 have proposed rewards that founders must approve."],
+      ["Collect badges", "Some badges unlock by themselves, like finishing 100 tasks. Others are awarded by founders and give " + r.badge_xp + " XP."],
+      ["Tap everything", "Tap a number, a quest, a badge or a level to see what it means."],
+    ];
+    $("play-steps").replaceChildren(...steps.map(([title, text]) => {
+      const li = el("li");
+      const words = el("div");
+      words.append(el("b", null, title), el("span", null, text));
+      li.append(words);
+      return li;
+    }));
   }
 
   const STATE_TEXT = {
@@ -335,12 +632,15 @@
     profile = p;
     const mine = p.view === "own";
     const numbers = p.view !== "public";
-    renderHero(p);
+    const seen = readSeen(p);
+    renderHero(p, seen.before);
     renderBadges(p);
     document.querySelectorAll(".private").forEach((n) => { n.hidden = !numbers; });
     $("how").hidden = !numbers;
     if (numbers) {
       renderStats(p.stats, p.rank);
+      renderQuests(p);
+      renderJourney(p);
       renderRewards(p);
       renderLog(p);
       renderHow(p);
@@ -360,6 +660,8 @@
     const total = waiting + decisions;
     $("bell-count").textContent = total;
     $("bell-count").hidden = !total;
+    celebrate(p, seen);
+    firstLoad = false;
   }
 
   $("bell").addEventListener("click", () => {
@@ -443,6 +745,15 @@
     b.addEventListener("click", () => showAll(b.dataset.open)));
   $("nav-rewards").addEventListener("click", (ev) => { ev.preventDefault(); showAll("rewards"); });
   $("all-close").addEventListener("click", () => $("all").close());
+  $("detail-close").addEventListener("click", () => $("detail").close());
+  $("play-close").addEventListener("click", () => $("play").close());
+  $("play-open").addEventListener("click", () => {
+    renderPlay();
+    $("play").showModal();
+    $("play-open").classList.remove("new");
+    try { localStorage.setItem("lumina_profile_played", "1"); } catch (e) { /* none */ }
+  });
+  try { if (!localStorage.getItem("lumina_profile_played")) $("play-open").classList.add("new"); } catch (e) { /* none */ }
 
   art(document.querySelector(".banner"), "banner.jpg");
   art(document.querySelector(".side-art"), "mountain.png");
