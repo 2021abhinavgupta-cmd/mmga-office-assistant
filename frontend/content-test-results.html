@@ -143,6 +143,8 @@
       <div class="meta"><span>${esc(s.email)}</span><span>${esc(when(s.submitted_at))}</span>${s.partial ? `<span style="color:#ff8f8f">Incomplete: ${esc((s.meta && s.meta.reason) || 'page was closed')}</span>` : ''}</div>
       <a class="btn" href="${API}/api/content-test-submissions/${s.id}/xlsx">Download Excel</a>
       <button class="btn" onclick="rescore(${s.id}, this)">${s.result ? 'Score again' : 'Score now'}</button>
+      ${s.resume_name ? `<a class="btn" href="${API}/api/content-test-submissions/${s.id}/resume">Resume: ${esc(s.resume_name)}</a>` : ''}
+      ${s.portfolio_url && /^https?:\/\//i.test(s.portfolio_url) ? `<a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(s.portfolio_url)}">Portfolio link</a>` : ''}
       ${resultBlock(s.result)}
       <div class="stats">
         <div class="stat"><span>Answered</span><b>${m.answered} of ${m.total}</b></div>
