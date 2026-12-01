@@ -108,8 +108,10 @@ def _assigner_id(task: dict, people: dict) -> str:
     """The one active person, other than the owner, whose whole name is on
     the task. standup_tasks stores a name, so an ambiguous one counts for nobody."""
     name = (task["assigner_name"] or "").strip().lower()
-    ids = [i for i, p in people.items() if name and p["name"].strip().lower() == name]
-    return ids[0] if len(ids) == 1 and ids[0] != task["user_id"] else ""
+    # Count former employees too: a name they shared with someone current is ambiguous.
+    ids = [e["id"] for e in utils._load_employees().get("employees", [])
+           if name and (e.get("name") or "").strip().lower() == name]
+    return ids[0] if len(ids) == 1 and ids[0] in people and ids[0] != task["user_id"] else ""
 
 
 def _is_eligible(task: dict, cfg: dict, today: str) -> bool:
@@ -387,7 +389,8 @@ def save_photo(user_id: str, raw: bytes, upload_dir: Path) -> str:
     bad = ProfileError("Use a JPG, PNG or WebP photo.", 400)
     try:
         with Image.open(io.BytesIO(raw)) as im:
-            if im.format not in ("JPEG", "PNG", "WEBP"):
+            # MPO is the multi-picture JPEG many phone cameras save.
+            if im.format not in ("JPEG", "MPO", "PNG", "WEBP"):
                 raise bad
             if im.width * im.height > _MAX_PHOTO_PIXELS:
                 raise ProfileError("That photo's dimensions are too large.", 400)

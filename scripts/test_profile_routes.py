@@ -158,4 +158,12 @@ post("/api/profile/photo", 400, data={}, content_type="multipart/form-data")
 assert get("/api/profile")["photo"] == first and saved.exists()
 second = upload(image_bytes((100, 100), "WEBP"))["photo"]
 assert second != first and not saved.exists()
+
+# Many phone cameras save multi-picture JPEGs, which Pillow calls MPO.
+buf = io.BytesIO()
+Image.new("RGB", (300, 200), (10, 20, 30)).save(
+    buf, "MPO", save_all=True, append_images=[Image.new("RGB", (300, 200))])
+with Image.open(io.BytesIO(buf.getvalue())) as check:
+    assert check.format == "MPO"
+upload(buf.getvalue(), name="phone.jpg")
 print("OK")

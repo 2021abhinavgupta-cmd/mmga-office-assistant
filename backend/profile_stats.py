@@ -12,6 +12,9 @@ import leave_store
 
 TARGETS = {"finisher": 100, "speed_demon": 5, "no_loose_ends": 30}
 _CLEAN_DAYS_CHECKINS = 15
+# Statuses that mean the person finished the work. Ticking a social-media task
+# on standup saves "need_for_approval", not "done".
+_FINISHED = {"done", "completed", "complete", "need_for_approval", "approved", "posted", "final"}
 
 
 def _query(sql: str, args=()) -> list:
@@ -35,7 +38,7 @@ def load_tasks(user_id: str) -> list:
     tasks = []
     for key, rs in groups.items():
         latest = rs[-1]
-        done_dates = [r[1] for r in rs if r[3] == "done"]
+        done_dates = [r[1] for r in rs if r[3] in _FINISHED]
         if done_dates:
             status = "done"
         elif latest[3] in ("deleted", "delegated"):

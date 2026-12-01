@@ -134,4 +134,11 @@ cfg = store.load_config()
 assert store.level_for(0, cfg)["level"] == 1 and store.level_for(499, cfg)["level"] == 1
 assert store.level_for(500, cfg)["level"] == 2
 assert store.level_for(99999, cfg)["next"] is None
+
+# A former employee's name that a current one shares counts for nobody.
+ROSTER.append({"id": "emp030", "name": "Ravi", "status": "left"})
+ROSTER.append({"id": "emp031", "name": "Ravi"})
+task("emp003", "from old Ravi", "Ravi")
+refused(409, store.confirm, "emp031", "emp003", key("emp003", "from old Ravi"), TODAY)
+assert ("emp003", "from old Ravi") not in queue("emp031")
 print("OK")

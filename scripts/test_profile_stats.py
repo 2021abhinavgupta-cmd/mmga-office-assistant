@@ -75,4 +75,10 @@ assert ps.stats("emp006", TODAY)["streak"] == 3
 # A check-in on a skipped day adds nothing.
 checkin("emp006", "2026-12-13")
 assert ps.stats("emp006", TODAY)["streak"] == 3
+
+# A social-media task ticked on standup is saved as need_for_approval: the work is finished.
+task("emp007", "2026-12-11", "[Reel] festive", "need_for_approval", due="2026-12-11")
+s = ps.stats("emp007", TODAY)
+assert s["missions"] == 1 and s["on_time_pct"] == 100 and s["month"]["done"] == 1, s
+assert ps.load_tasks("emp007")[0]["status"] == "done"
 print("OK")
