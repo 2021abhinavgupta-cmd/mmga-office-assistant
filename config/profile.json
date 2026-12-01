@@ -1,0 +1,29 @@
+{
+  "launch_date": null,
+  "task_xp": 100,
+  "daily_task_cap": 3,
+  "confirm_days": 14,
+  "badge_xp": 500,
+  "levels": [
+    {"level": 1, "name": "Starter", "xp": 0},
+    {"level": 2, "name": "Maker", "xp": 500},
+    {"level": 3, "name": "Builder", "xp": 1500},
+    {"level": 4, "name": "Closer", "xp": 3000},
+    {"level": 5, "name": "Specialist", "xp": 5000},
+    {"level": 6, "name": "Expert", "xp": 8000},
+    {"level": 7, "name": "Mastermind", "xp": 12000},
+    {"level": 8, "name": "Legend", "xp": 17000}
+  ],
+  "rewards": [
+    {"level": 6, "title": "₹1,500 bonus", "status": "proposed"},
+    {"level": 7, "title": "1 day extra leave", "status": "proposed"},
+    {"level": 8, "title": "Gift of choice", "status": "proposed"}
+  ],
+  "badges": [
+    {"code": "finisher", "name": "The Finisher", "description": "Finished 100 tasks", "auto": true},
+    {"code": "speed_demon", "name": "Speed Demon", "description": "Finished 5 tasks before their due date", "auto": true},
+    {"code": "team_player", "name": "Team Player", "description": "Helped teammates get unstuck", "auto": false},
+    {"code": "no_loose_ends", "name": "No Loose Ends", "description": "30 days with nothing overdue", "auto": true},
+    {"code": "the_clutch", "name": "The Clutch", "description": "Saved a project before its deadline", "auto": false}
+  ]
+}
