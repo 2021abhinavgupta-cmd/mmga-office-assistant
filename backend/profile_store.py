@@ -8,11 +8,15 @@ Every caller passes ids taken from the real session.
 """
 from __future__ import annotations
 
+import io
 import json
 import logging
+import secrets
 from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
+
+from PIL import Image, ImageOps
 
 from db import get_connection
 import profile_stats
@@ -44,6 +48,8 @@ _DDL = (
         user_id TEXT NOT NULL, level INTEGER NOT NULL, title TEXT NOT NULL,
         decision TEXT NOT NULL, decided_by TEXT NOT NULL, decided_on TEXT NOT NULL,
         UNIQUE(user_id, level))""",
+    """CREATE TABLE IF NOT EXISTS profile_settings (
+        user_id TEXT PRIMARY KEY, quote TEXT DEFAULT '', photo TEXT DEFAULT '')""",
 )
 
 
@@ -345,3 +351,58 @@ def decide_reward(approver_id: str, user_id: str, level: int, approve: bool, tod
             f"*Reward {decision}*\n{reward['title']} (level {level})\nDecided by {by}.")
     except Exception:
         logger.exception("profile: reward message not queued")
+
+
+# ── profile settings: quote and photo ─────────────────────────────────
+
+MAX_QUOTE = 80
+MAX_PHOTO_BYTES = 3 * 1024 * 1024
+_MAX_PHOTO_PIXELS = 25_000_000
+_PHOTO_URL = "/uploads/profile/"
+
+
+def get_settings(user_id: str) -> dict:
+    row = _query("SELECT quote, photo FROM profile_settings WHERE user_id=?", (user_id,))
+    return {"quote": row[0][0] or "", "photo": row[0][1] or ""} if row else {"quote": "", "photo": ""}
+
+
+def _save_setting(user_id: str, column: str, value: str) -> None:
+    with _write() as conn:
+        conn.execute(f"INSERT INTO profile_settings (user_id, {column}) VALUES (?,?) "
+                     f"ON CONFLICT(user_id) DO UPDATE SET {column}=excluded.{column}",
+                     (user_id, value))
+
+
+def set_quote(user_id: str, text) -> str:
+    quote = " ".join(str(text or "").split())[:MAX_QUOTE].strip()
+    _save_setting(user_id, "quote", quote)
+    return quote
+
+
+def save_photo(user_id: str, raw: bytes, upload_dir: Path) -> str:
+    """Re-encodes whatever was sent as a small JPEG, which drops metadata
+    (including location) and anything that is not really an image."""
+    if len(raw) > MAX_PHOTO_BYTES:
+        raise ProfileError("That photo is over 3 MB.", 413)
+    bad = ProfileError("Use a JPG, PNG or WebP photo.", 400)
+    try:
+        with Image.open(io.BytesIO(raw)) as im:
+            if im.format not in ("JPEG", "PNG", "WEBP"):
+                raise bad
+            if im.width * im.height > _MAX_PHOTO_PIXELS:
+                raise ProfileError("That photo's dimensions are too large.", 400)
+            picture = ImageOps.exif_transpose(im).convert("RGB")
+    except ProfileError:
+        raise
+    except Exception:
+        raise bad
+    picture.thumbnail((800, 800))
+    folder = Path(upload_dir) / "profile"
+    folder.mkdir(parents=True, exist_ok=True)
+    name = f"{user_id}_{secrets.token_hex(12)}.jpg"
+    picture.save(folder / name, "JPEG", quality=85)
+    old = get_settings(user_id)["photo"]
+    _save_setting(user_id, "photo", _PHOTO_URL + name)
+    if old.startswith(_PHOTO_URL):
+        (folder / Path(old).name).unlink(missing_ok=True)
+    return _PHOTO_URL + name
