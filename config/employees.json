@@ -13,6 +13,7 @@
     },
     {
       "id": "emp002",
+      "leave_year_start": "2025-09-03",
       "name": "Nupur",
       "role": "UI/UX Designer",
       "whatsapp": "+917700085605",
@@ -24,6 +25,7 @@
     },
     {
       "id": "emp003",
+      "leave_year_start": "2026-04-25",
       "name": "Abhinav",
       "role": "Backend Developer",
       "whatsapp": "+919702908716",
@@ -46,6 +48,7 @@
     },
     {
       "id": "emp006",
+      "leave_year_start": "2026-09-07",
       "name": "Lakshmi",
       "role": "Designer",
       "whatsapp": "+917649088707",
@@ -58,6 +61,7 @@
     },
     {
       "id": "emp007",
+      "leave_year_start": "2026-09-07",
       "name": "Charulata",
       "role": "Intern",
       "whatsapp": "+918007243997",
@@ -70,6 +74,7 @@
     },
     {
       "id": "emp008",
+      "leave_year_start": "2026-05-06",
       "name": "Happy",
       "role": "AI Video Generator",
       "whatsapp": "+918529820540",
@@ -81,6 +86,7 @@
     },
     {
       "id": "emp009",
+      "leave_year_start": "2026-07-20",
       "name": "Noorish",
       "role": "HR",
       "whatsapp": "+919167038043",
@@ -115,6 +121,7 @@
     },
     {
       "id": "emp012",
+      "leave_year_start": "2026-09-03",
       "name": "Saurav Gupta",
       "role": "Video Editor",
       "whatsapp": "+919960427041",

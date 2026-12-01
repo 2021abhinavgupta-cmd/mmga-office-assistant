@@ -210,6 +210,11 @@ const cal = GCal.create({
 });
 function renderCalendar(){ cal.refresh(); }
 
+// "2026-09-03" -> "3 Sep 2026"
+function leaveDate(iso){
+  return new Date(iso + "T00:00:00").toLocaleDateString("en-GB", {day:"numeric", month:"short", year:"numeric"});
+}
+
 async function loadBalance(){
   try{
     const r = await fetch(`${API}/api/leave/balance?user_id=${encodeURIComponent(UID)}`);
@@ -219,13 +224,14 @@ async function loadBalance(){
     const canConvert = otHours >= otThreshold;
     document.getElementById("balance-strip").innerHTML = `
       <div class="balance-item"><div class="num">${d.remaining}</div><div class="lbl">Remaining</div></div>
-      <div class="balance-item"><div class="num">${d.used}</div><div class="lbl">Used (${d.year})</div></div>
+      <div class="balance-item"><div class="num">${d.used}</div><div class="lbl">Used (${leaveDate(d.period_start)} to ${leaveDate(d.period_end)})</div></div>
       <div class="balance-item"><div class="num">${d.comp_earned}</div><div class="lbl">Comp-Off Earned</div></div>
       <div class="balance-item"><div class="num">${d.base}</div><div class="lbl">Base Pool</div></div>
       <div class="balance-item">
         <div class="num">${fmtHM(otHours)}</div>
         <div class="lbl">OT Hours Pending</div>
         <div class="ot-hint">${canConvert ? "Ready to convert" : `${fmtHM(otThreshold - otHours)} more needed`}</div>
+        <div class="ot-hint">Hours expire after ${d.ot_expiry_months || 3} months</div>
       </div>
       <button class="btn-convert" id="convert-ot-btn" ${canConvert ? "" : "disabled"} onclick="convertOvertime()">Convert to Leave</button>
     `;

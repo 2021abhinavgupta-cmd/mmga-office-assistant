@@ -2042,11 +2042,12 @@ _EMPLOYEE_TOOLS = [
     },
     {
         "name": "get_leave_balance",
-        "description": "Check leave balance -- the 15-day annual pool, "
-                       "comp-off earned from overtime, days used, and "
-                       "days remaining this year. Use for 'how much leave "
-                       "do I have left', 'my leave balance', 'how many "
-                       "days off do I have'.",
+        "description": "Check leave balance -- the 15 days given each leave "
+                       "year (which runs from the person's joining date), "
+                       "comp-off earned from overtime (unused overtime hours "
+                       "expire after 3 months), days used, and days "
+                       "remaining. Use for 'how much leave do I have left', "
+                       "'my leave balance', 'how many days off do I have'.",
         "input_schema": {"type": "object", "properties": {}},
     },
     {
@@ -2790,10 +2791,12 @@ def _run_tool(name: str, tool_input: dict, identity: dict,
                 logger.exception("whatsapp_agent: get_leave_balance failed")
                 return "(couldn't look that up just now)"
             return (f"{bal['base']}-day pool + {bal['comp_earned']} comp-off "
-                    f"earned this year, {bal['used']} used -> "
-                    f"{bal['remaining']} remaining ({bal['year']}). "
+                    f"earned this leave year, {bal['used']} used -> "
+                    f"{bal['remaining']} remaining (leave year "
+                    f"{bal['period_start']} to {bal['period_end']}). "
                     f"Overtime pending: {leave_store.fmt_hm(bal.get('ot_pending_hours'))} "
-                    f"(every 24h converts to 1 leave day).")
+                    f"(every 24h converts to 1 leave day; hours expire "
+                    f"{bal['ot_expiry_months']} months after they were worked).")
 
         if name == "set_standing_rule" and kind == "employee":
             rule = str((tool_input or {}).get("rule") or "").strip()

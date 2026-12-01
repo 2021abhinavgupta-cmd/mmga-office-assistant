@@ -21,6 +21,7 @@ from __future__ import annotations
 import logging
 import os
 import sqlite3
+from calendar import monthrange
 from datetime import date as _date, timedelta
 from uuid import uuid4
 
@@ -32,6 +33,7 @@ logger = logging.getLogger(__name__)
 ANNUAL_BASE_DAYS = 15
 OT_BASELINE_HOURS = 9.0   # overtime starts after this; kept in sync with routes/attendance.py::_FULL_DAY_HOURS
 OT_CONVERSION_HOURS = 24.0
+OT_EXPIRY_MONTHS = 3      # unconverted overtime stops counting this long after the day it was worked
 VALID_LEAVE_TYPES = {"full", "half", "wfh"}
 # 'wfh' is a work-from-home request: same approval, but the person IS working, so
 # it costs no leave and never counts as being on leave.
@@ -128,21 +130,71 @@ def _validate_window(start_date: str, end_date: str, leave_type: str) -> float:
     return working_days(start_date, end_date, leave_type)
 
 
-def _shortfall(user_id: str, days: float) -> float:
-    """How many of the requested days go beyond the balance still free
-    (remaining minus what other pending requests already claim). >0 means the
-    approver is being asked to grant unpaid days."""
-    if days <= 0:
-        return 0.0
+def _add_months(d: _date, months: int) -> _date:
+    """Same day `months` later (or earlier), clamped to the month's last day."""
+    years, month0 = divmod(d.month - 1 + months, 12)
+    year, month = d.year + years, month0 + 1
+    return _date(year, month, min(d.day, monthrange(year, month)[1]))
+
+
+def _leave_year_anchor(user_id: str) -> _date | None:
+    """The joining date their leave year is counted from: "leave_year_start" in
+    config/employees.json. Deliberately not "joined_date", which also makes the
+    attendance Excel fill in every weekday from that day. None = calendar year."""
     try:
-        free = get_balance(user_id)["remaining"]
-        conn = get_connection()
-        rows = conn.execute("SELECT start_date, end_date, leave_type FROM employee_leave "
-                            "WHERE user_id=? AND status='pending'", (user_id,)).fetchall()
-        conn.close()
-        free -= sum(working_days(r[0], r[1], r[2]) for r in rows)
-        return round(max(0.0, days - free), 2)
+        from utils import _load_employees
+        raw = next((e.get("leave_year_start") for e in _load_employees().get("employees", [])
+                    if e.get("id") == user_id), None)
+        return _date.fromisoformat(str(raw)) if raw else None
     except Exception:
+        logger.warning("leave_store: unreadable leave_year_start for %s", user_id)
+        return None
+
+
+def leave_period(user_id: str, on_date: str) -> tuple:
+    """(first_day, last_day) of the leave year containing `on_date`: runs from
+    one joining anniversary to the day before the next."""
+    day = _date.fromisoformat(str(on_date)[:10])
+    joined = _leave_year_anchor(user_id)
+    if not joined:
+        return f"{day.year}-01-01", f"{day.year}-12-31"
+    day = max(day, joined)    # anything before joining belongs to the first year
+    start_year = day.year
+    if _add_months(joined, 12 * (start_year - joined.year)) > day:
+        start_year -= 1
+    start = _add_months(joined, 12 * (start_year - joined.year))
+    end = _add_months(joined, 12 * (start_year + 1 - joined.year)) - timedelta(days=1)
+    return start.isoformat(), end.isoformat()
+
+
+def _shortfall(user_id: str, start_date: str, end_date: str, leave_type: str) -> float:
+    """How many of the requested days go beyond the balance still free
+    (remaining minus what other pending requests already claim), checked in the
+    leave year each day falls in. >0 means the approver is being asked to grant
+    unpaid days."""
+    try:
+        first, last = _date.fromisoformat(start_date[:10]), _date.fromisoformat(end_date[:10])
+        holidays = _holiday_dates(first.isoformat(), last.isoformat())
+        short, day = 0.0, first
+        while day <= last:
+            p_start, p_end = leave_period(user_id, day.isoformat())
+            asked = _deduction_in_window(start_date, end_date, leave_type,
+                                         p_start, p_end, holidays)
+            if asked > 0:
+                free = get_balance(user_id, on_date=day.isoformat())["remaining"]
+                conn = get_connection()
+                rows = conn.execute(
+                    "SELECT start_date, end_date, leave_type FROM employee_leave "
+                    "WHERE user_id=? AND status='pending'", (user_id,)).fetchall()
+                conn.close()
+                period_holidays = _holiday_dates(p_start, p_end)
+                free -= sum(_deduction_in_window(r[0], r[1], r[2], p_start, p_end,
+                                                 period_holidays) for r in rows)
+                short += min(asked, max(0.0, asked - free))
+            day = _date.fromisoformat(p_end) + timedelta(days=1)
+        return round(short, 2)
+    except Exception:
+        logger.exception("leave_store: shortfall check failed")
         return 0.0
 
 _DDL = """CREATE TABLE IF NOT EXISTS employee_leave (
@@ -223,6 +275,28 @@ _NOT_WFH_SQL = (" AND NOT EXISTS (SELECT 1 FROM office_calendar oc WHERE oc.kind
                 "OR strftime('%w', overtime_ledger.date) NOT IN ('0','6'))")
 
 
+# The day a ledger row's hours were worked. A leftover from a conversion keeps it
+# in its key ('carry-<date>-<uuid>'); an older 'carry-<uuid>' row only has the
+# day it was created.
+_OT_WORKED_ON_SQL = (
+    "(CASE WHEN overtime_ledger.date LIKE 'carry-____-__-__-%' "
+    "THEN substr(overtime_ledger.date, 7, 10) "
+    "WHEN overtime_ledger.date LIKE 'carry-%' "
+    "THEN date(overtime_ledger.created_at, '+330 minutes') "
+    "ELSE overtime_ledger.date END)")
+
+
+def _overtime_cutoff(today: str) -> str:
+    """Oldest work date whose unconverted overtime still counts on `today`."""
+    return _add_months(_date.fromisoformat(today), -OT_EXPIRY_MONTHS).isoformat()
+
+
+def _countable_sql() -> str:
+    """Filter for unconverted overtime that can still become leave. A live
+    filter like the WFH rule: expired rows are kept, they just stop counting."""
+    return _NOT_WFH_SQL + f" AND {_OT_WORKED_ON_SQL} >= '{_overtime_cutoff(today_ist())}'"
+
+
 def _ensure_overtime_ledger(conn) -> None:
     """Same idempotent-defensive-create idiom as _ensure() above, so every
     public function in this module tolerates being called before
@@ -274,7 +348,7 @@ def set_leave(user_id: str, start_date: str, end_date: str,
     if leave_type not in VALID_LEAVE_TYPES:
         leave_type = "full"
     days = _validate_window(start_date, end_date, leave_type)
-    short = _shortfall(user_id, days)
+    short = _shortfall(user_id, start_date, end_date, leave_type)
     conn = get_connection()
     try:
         _ensure(conn)
@@ -424,7 +498,7 @@ def apply_leave(user_id: str, start_date: str, end_date: str,
     if end_date < start_date:
         start_date, end_date = end_date, start_date
     days = _validate_window(start_date, end_date, leave_type)
-    short = _shortfall(user_id, days)
+    short = _shortfall(user_id, start_date, end_date, leave_type)
     conn = get_connection()
     try:
         _ensure(conn)
@@ -776,17 +850,17 @@ def on_leave_or_pending_ids(date_str: str) -> set[str]:
 
 # ── balance (computed live, never stored) ───────────────────────────────
 
-def _deduction_in_year(start_date: str, end_date: str, leave_type: str,
-                       year: int, holidays: set | None = None) -> float:
-    """How many days a single [start_date, end_date] leave window consumes
-    from `year`'s pool.
+def _deduction_in_window(start_date: str, end_date: str, leave_type: str,
+                         window_start: str, window_end: str,
+                         holidays: set | None = None) -> float:
+    """How many days a single [start_date, end_date] leave request consumes
+    from the leave year [window_start, window_end].
 
     A row is a WINDOW, not a day — the balance used to charge one
     deduction per ROW, so an approved 5-day leave cost 1.0 day instead of
     5.0. Sat/Sun inside the window aren't leave (same weekend convention
-    as calendar_days()), and a window straddling Dec 31 splits its
-    deduction across both years rather than landing entirely in the start
-    date's year."""
+    as calendar_days()), and a request straddling the end of a leave year
+    splits its deduction across both years."""
     try:
         sd = _date.fromisoformat(str(start_date)[:10])
         ed = _date.fromisoformat(str(end_date)[:10])
@@ -796,10 +870,10 @@ def _deduction_in_year(start_date: str, end_date: str, leave_type: str,
         return 0.0
     if ed < sd:
         sd, ed = ed, sd
-    # Clamping to the requested year also bounds the loop below to at most
+    # Clamping to the leave year also bounds the loop below to at most
     # 366 iterations, however long the stored window happens to be.
-    sd = max(sd, _date(year, 1, 1))
-    ed = min(ed, _date(year, 12, 31))
+    sd = max(sd, _date.fromisoformat(window_start))
+    ed = min(ed, _date.fromisoformat(window_end))
     per_day = _LEAVE_DEDUCTION.get(leave_type, 1.0)
     total = 0.0
     d = sd
@@ -811,15 +885,21 @@ def _deduction_in_year(start_date: str, end_date: str, leave_type: str,
     return total
 
 
-def get_balance(user_id: str, year: int | None = None) -> dict:
-    if year is None:
-        year = _date.fromisoformat(today_ist()).year
-    y_start, y_end = f"{year}-01-01", f"{year}-12-31"
+def get_balance(user_id: str, year: int | None = None,
+                on_date: str | None = None) -> dict:
+    """Balance for one leave year: the one containing `on_date` (default today),
+    or with `year`, the one that starts in that calendar year."""
+    if year is not None:
+        joined = _leave_year_anchor(user_id)
+        on_date = (_add_months(joined, 12 * (year - joined.year)).isoformat()
+                   if joined else f"{year}-01-01")
+    y_start, y_end = leave_period(user_id, on_date or today_ist())
+    next_start = (_date.fromisoformat(y_end) + timedelta(days=1)).isoformat()
     conn = get_connection()
     try:
         _ensure(conn)
-        # Every approved window OVERLAPPING the year, not just those
-        # starting in it -- a Dec 29 -> Jan 3 window owes days to both.
+        # Every approved window OVERLAPPING the leave year, not just those
+        # starting in it -- one that straddles the anniversary owes days to both.
         rows = conn.execute(
             "SELECT start_date, end_date, leave_type FROM employee_leave "
             "WHERE user_id=? AND status='approved' "
@@ -827,13 +907,13 @@ def get_balance(user_id: str, year: int | None = None) -> dict:
             (user_id, y_start, y_end),
         ).fetchall()
         hol = _holiday_dates(y_start, y_end)   # public holidays cost no leave
-        used = sum(_deduction_in_year(r[0], r[1], r[2], year, hol) for r in rows)
+        used = sum(_deduction_in_window(r[0], r[1], r[2], y_start, y_end, hol) for r in rows)
 
         try:
             comp_rows = conn.execute(
                 "SELECT days FROM comp_off_ledger WHERE user_id=? "
                 f"AND {_COMP_OFF_IST_EXPR} >= ? AND {_COMP_OFF_IST_EXPR} < ?",
-                (user_id, f"{year}-01-01 00:00:00", f"{year + 1}-01-01 00:00:00"),
+                (user_id, f"{y_start} 00:00:00", f"{next_start} 00:00:00"),
             ).fetchall()
             comp_earned = sum(r[0] or 0.0 for r in comp_rows)
         except sqlite3.OperationalError:
@@ -844,7 +924,7 @@ def get_balance(user_id: str, year: int | None = None) -> dict:
         try:
             ot_row = conn.execute(
                 "SELECT COALESCE(SUM(ot_hours), 0) FROM overtime_ledger "
-                "WHERE user_id=? AND converted_at IS NULL" + _NOT_WFH_SQL, (user_id,),
+                "WHERE user_id=? AND converted_at IS NULL" + _countable_sql(), (user_id,),
             ).fetchone()
             ot_pending_hours = round(ot_row[0] or 0.0, 2)
         except sqlite3.OperationalError:
@@ -853,9 +933,11 @@ def get_balance(user_id: str, year: int | None = None) -> dict:
         conn.close()
     remaining = ANNUAL_BASE_DAYS + comp_earned - used
     return {"base": ANNUAL_BASE_DAYS, "comp_earned": round(comp_earned, 2),
-            "used": round(used, 2), "remaining": round(remaining, 2), "year": year,
+            "used": round(used, 2), "remaining": round(remaining, 2),
+            "year": int(y_start[:4]), "period_start": y_start, "period_end": y_end,
             "ot_pending_hours": ot_pending_hours,
-            "ot_conversion_hours": OT_CONVERSION_HOURS}
+            "ot_conversion_hours": OT_CONVERSION_HOURS,
+            "ot_expiry_months": OT_EXPIRY_MONTHS}
 
 
 # ── calendar (per-day dot status for the UI) ────────────────────────────
@@ -980,30 +1062,36 @@ def _active_employee_ids() -> list[str]:
 
 
 def _convert_overtime_for_user(conn, user_id: str) -> float:
-    """Convert this user's unconverted overtime into whole comp-off days,
-    right now, carrying any leftover hours forward instead of discarding
-    them. 26 unconverted hours converts to +1 day and leaves exactly 2
-    hours still pending for next time — not 0.
+    """Convert this user's countable unconverted overtime into whole comp-off
+    days, right now, using the oldest hours first. 26 countable hours convert
+    to +1 day and leave exactly 2 still pending -- not 0.
 
-    Every currently-unconverted ledger row is marked converted (its hours
-    are fully accounted for in the total), one comp_off_ledger row records
-    the whole days earned, and — if there's a remainder — a single new
-    synthetic ledger row carries it forward as still-unconverted overtime.
-    That row's `date` is a non-date sentinel (`carry-<uuid>`), never a real
-    calendar date, purely so it keeps UNIQUE(user_id, date) happy and reads
-    back indistinguishably from any other unconverted row next time this
-    runs. Returns how many whole days were converted (0 if under 24h)."""
+    Rows that are fully used are marked converted and one comp_off_ledger row
+    records the days earned. A part-used row is marked converted too, and its
+    spare hours go into a new row whose key (`carry-<work date>-<uuid>`) keeps
+    UNIQUE(user_id, date) happy and remembers when they were worked, so they
+    still expire on time. Rows not needed stay as they are. Expired hours are
+    never used. Returns how many whole days were converted."""
     rows = conn.execute(
-        "SELECT id, ot_hours FROM overtime_ledger WHERE user_id=? "
-        "AND converted_at IS NULL" + _NOT_WFH_SQL, (user_id,),
+        f"SELECT id, ot_hours, {_OT_WORKED_ON_SQL} AS worked_on FROM overtime_ledger "
+        "WHERE user_id=? AND converted_at IS NULL" + _countable_sql() +
+        " ORDER BY worked_on, id", (user_id,),
     ).fetchall()
-    total = sum((ot or 0.0) for _rid, ot in rows)
+    total = sum((r[1] or 0.0) for r in rows)
     if total < OT_CONVERSION_HOURS:
         return 0.0
     whole_days = int(total // OT_CONVERSION_HOURS)
     consumed = whole_days * OT_CONVERSION_HOURS
-    remainder = round(total - consumed, 4)
-    ids = [rid for rid, _ot in rows]
+    # Oldest hours are used first, so what is left is the newest and lasts longest.
+    need, ids, leftover = consumed, [], None
+    for rid, ot, worked_on in rows:
+        if need <= 1e-6:
+            break
+        ids.append(rid)
+        spare = (ot or 0.0) - need
+        if spare > 1e-6:
+            leftover = (round(spare, 4), worked_on)
+        need -= ot or 0.0
     conn.execute(
         f"UPDATE overtime_ledger SET converted_at=datetime('now') "
         f"WHERE id IN ({','.join('?' * len(ids))})",
@@ -1013,11 +1101,12 @@ def _convert_overtime_for_user(conn, user_id: str) -> float:
         "INSERT INTO comp_off_ledger (user_id, days, source_ot_hours) "
         "VALUES (?, ?, ?)", (user_id, whole_days, consumed),
     )
-    if remainder > 1e-6:
+    if leftover:
+        hours, worked_on = leftover
         conn.execute(
             "INSERT INTO overtime_ledger (user_id, date, worked_hours, ot_hours) "
             "VALUES (?, ?, ?, ?)",
-            (user_id, f"carry-{uuid4()}", remainder, remainder),
+            (user_id, f"carry-{worked_on}-{uuid4()}", hours, hours),
         )
     return float(whole_days)
 
@@ -1032,7 +1121,7 @@ def get_unconverted_ot_hours(user_id: str) -> float:
     try:
         row = conn.execute(
             "SELECT COALESCE(SUM(ot_hours), 0) FROM overtime_ledger "
-            "WHERE user_id=? AND converted_at IS NULL" + _NOT_WFH_SQL, (user_id,),
+            "WHERE user_id=? AND converted_at IS NULL" + _countable_sql(), (user_id,),
         ).fetchone()
         return round(row[0] or 0.0, 2)
     except sqlite3.OperationalError:
@@ -1057,7 +1146,7 @@ def convert_overtime_now(user_id: str) -> dict:
             converted_days = _convert_overtime_for_user(conn, user_id)
         row = conn.execute(
             "SELECT COALESCE(SUM(ot_hours), 0) FROM overtime_ledger "
-            "WHERE user_id=? AND converted_at IS NULL" + _NOT_WFH_SQL, (user_id,),
+            "WHERE user_id=? AND converted_at IS NULL" + _countable_sql(), (user_id,),
         ).fetchone()
         pending_hours = round(row[0] or 0.0, 2)
         return {"converted_days": converted_days, "pending_hours": pending_hours}
