@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Profile | Lumina</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="profile.css">
+</head>
+<body>
+<script src="auth.js"></script>
+
+<div class="shell">
+  <aside class="side">
+    <div class="brand">LUMINA<small>by MMGA</small></div>
+    <nav>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="standup.html">Daily Standup</a>
+      <a href="everyone-tasks.html">Everyone's Tasks</a>
+      <a href="projects.html">Project Board</a>
+      <a href="leave.html">Calendar</a>
+      <a href="sop.html">SOP Arcade</a>
+      <a href="profile.html" class="on" aria-current="page">My Profile</a>
+    </nav>
+    <div class="side-art art" data-art="mountain.png"></div>
+    <div class="mmga">MMGA</div>
+  </aside>
+
+  <main>
+    <header class="top">
+      <h1 id="page-title">My Profile</h1>
+      <div class="search">
+        <input id="search" type="search" placeholder="Find a teammate" autocomplete="off" aria-label="Find a teammate">
+        <ul id="search-results" hidden></ul>
+      </div>
+      <button id="bell" class="bell" type="button" aria-label="Items waiting for you">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 1 1 12 0v6l2 2H4l2-2zM10 21h4"/></svg>
+        <span id="bell-count" hidden></span>
+      </button>
+    </header>
+
+    <p id="message" class="message" role="status" hidden></p>
+
+    <section class="hero">
+      <div class="card person">
+        <div class="portrait">
+          <div class="sun"></div>
+          <img id="photo" alt="" hidden>
+          <span id="initials"></span>
+          <button id="photo-edit" type="button" class="edit" hidden>Edit photo</button>
+          <input id="photo-file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+        </div>
+        <div class="who">
+          <h2 id="name"></h2>
+          <p id="role" class="role"></p>
+          <p id="online" class="online" hidden>Online</p>
+          <p id="quote" class="quote"></p>
+          <form id="quote-form" hidden>
+            <input id="quote-input" maxlength="80" aria-label="Your line">
+            <button type="submit">Save</button>
+            <button type="button" id="quote-cancel" class="ghost">Cancel</button>
+          </form>
+          <button id="quote-edit" type="button" class="link" hidden>Edit your line</button>
+          <p id="level" class="level"></p>
+          <div id="xp" hidden>
+            <div class="bar"><i id="xp-fill"></i></div>
+            <p id="xp-text" class="small"></p>
+          </div>
+        </div>
+      </div>
+      <div class="banner art" data-art="banner.jpg"><p>Make it<br>count.</p></div>
+    </section>
+
+    <section id="stats" class="stats private" hidden></section>
+
+    <div class="mid">
+      <section id="month" class="card paper private" hidden>
+        <h3>This Month's Progress</h3>
+        <div class="month-body">
+          <div id="ring" class="ring"><div><b id="ring-pct"></b><span id="ring-text"></span></div></div>
+          <ul id="ring-legend" class="legend"></ul>
+        </div>
+      </section>
+      <section class="card badges-card">
+        <h3>Achievements</h3>
+        <div id="badges" class="badges"></div>
+      </section>
+    </div>
+
+    <section id="rewards-card" class="card rewards private" hidden>
+      <div id="next-reward" class="next"></div>
+      <ol id="track" class="track"></ol>
+    </section>
+
+    <section id="confirm-card" class="card" hidden>
+      <h3>To confirm</h3>
+      <p class="small">Finished work you assigned. Confirm it to give your teammate XP.</p>
+      <ul id="confirm-list" class="rows"></ul>
+    </section>
+
+    <section id="approve-card" class="card" hidden>
+      <h3>Rewards waiting for a decision</h3>
+      <ul id="approve-list" class="rows"></ul>
+    </section>
+
+    <section id="award-card" class="card" hidden>
+      <h3>Award a badge</h3>
+      <form id="award-form" class="inline">
+        <select id="award-code" aria-label="Badge"></select>
+        <input id="award-reason" maxlength="200" placeholder="Why they earned it" aria-label="Reason">
+        <button type="submit">Award</button>
+      </form>
+    </section>
+
+    <section id="log-card" class="card private" hidden>
+      <h3>XP history</h3>
+      <ul id="log-list" class="rows"></ul>
+    </section>
+
+    <details id="how" class="card how" hidden>
+      <summary>How XP works</summary>
+      <ul id="how-list"></ul>
+    </details>
+  </main>
+</div>
+
+<script src="profile.js"></script>
+</body>
+</html>
