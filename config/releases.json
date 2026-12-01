@@ -169,16 +169,5 @@
       "Finish by scoring your site the way the Awwwards jury does, and see the team Hall of Fame"
     ],
     "how": "Open Dashboard, then For You > SOP Arcade. Type your project name and click Start quest."
-  },
-  {
-    "id": "2026-12-01-your-profile-page",
-    "date": "2026-12-01",
-    "title": "Your profile page",
-    "bullets": [
-      "See your level, missions, streak and badges",
-      "Finished a task someone assigned you? They confirm it and you get XP",
-      "Rewards show as proposed until the founders confirm them"
-    ],
-    "how": "Open the Dashboard, then My Profile. Check To confirm for work you assigned that others have finished."
   }
 ]
