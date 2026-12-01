@@ -8,8 +8,6 @@ response for colleagues; the page never receives them.
 Routes:
   GET  /api/profile?u=                 a profile (own, approver or public view)
   GET  /api/profile/people             teammates, for search
-  GET  /api/profile/confirmations      work waiting for my confirmation
-  POST /api/profile/confirm            {user_id, task_key, action: confirm|dismiss}
   POST /api/profile/quote              {quote}
   POST /api/profile/photo              multipart "photo"
   GET  /api/profile/admin              rewards waiting for a decision
@@ -89,6 +87,7 @@ def get_profile(uid):
     if target not in people:
         return jsonify({"error": "No such teammate."}), 404
     today, cfg = utils.today_ist(), store.load_config()
+    store.sync_all(today)
     view = "own" if target == uid else "approver" if uid in store.APPROVERS else "public"
     settings = store.get_settings(target)
     level = store.level_for(store.total_xp(target), cfg)
@@ -108,8 +107,8 @@ def get_profile(uid):
     out.update(level=level, badges=badges, stats=profile_stats.stats(target, today),
                rank=store.month_rank(target, today), rewards=store.rewards(target, cfg),
                xp_log=log, launch_date=cfg.get("launch_date"),
-               rules={k: cfg[k] for k in ("task_xp", "daily_task_cap", "confirm_days", "badge_xp")},
-               levels=cfg["levels"])
+               rules={k: cfg[k] for k in ("task_xp", "daily_task_cap", "boss_days", "boss_xp", "boss_daily_cap", "badge_xp")},
+               levels=cfg["levels"], bosses=store.open_bosses(target, today))
     return jsonify(out)
 
 
@@ -120,26 +119,6 @@ def people_list(uid):
         {"user_id": i, "name": p["name"], "role": p["role"],
          "photo": _photo_url(i, store.get_settings(i)["photo"])}
         for i, p in store.active_people().items()]})
-
-
-@profile_bp.route("/api/profile/confirmations", methods=["GET"])
-@_signed_in
-def confirmations(uid):
-    return jsonify({"items": store.confirm_queue(uid, utils.today_ist())})
-
-
-@profile_bp.route("/api/profile/confirm", methods=["POST"])
-@_signed_in
-def confirm_task(uid):
-    body = _body()
-    owner, key = str(body.get("user_id") or ""), str(body.get("task_key") or "")
-    action = body.get("action")
-    if action == "confirm":
-        return jsonify(store.confirm(uid, owner, key, utils.today_ist()))
-    if action == "dismiss":
-        store.dismiss(uid, owner, key, utils.today_ist())
-        return jsonify({"success": True})
-    return jsonify({"error": "action must be confirm or dismiss"}), 400
 
 
 @profile_bp.route("/api/profile/quote", methods=["POST"])

@@ -28,6 +28,7 @@ def get_game(uid):
     target = request.args.get("u", "").strip() or uid
     if target not in store.active_people():
         return jsonify({"error": "No such teammate."}), 404
+    store.sync_all(utils.today_ist())
     return jsonify(game.game(uid, target, _view(uid, target), utils.today_ist()))
 
 

@@ -106,13 +106,12 @@ assert store.xp_log("emp003")[0]["voided_reason"] == "Awarded by mistake"
 assert badge("emp003", "the_clutch")["earned"]
 refused(409, store.void_xp, "emp004", event["id"], "twice")
 
-# a voided task cannot be confirmed again
+# a voided task is not paid again by a later sync
 run("INSERT INTO standup_tasks (user_id, date, title, status, delegated_from) "
     "VALUES ('emp003','2026-12-09','Voided job','done','Nupur')")
-vkey = store.confirm_queue("emp002", TODAY)[0]["task_key"]
-store.confirm("emp002", "emp003", vkey, TODAY)
+assert store.sync("emp003", TODAY) == 1
 store.void_xp("emp001", next(e for e in store.xp_log("emp003") if e["title"] == "Voided job")["id"], "x")
-refused(409, store.confirm, "emp002", "emp003", vkey, TODAY)
+assert store.sync("emp003", TODAY) == 0 and store.total_xp("emp003") == 0
 
 # ── monthly rank, ties shared ─────────────────────────────────────────
 run("DELETE FROM xp_events")

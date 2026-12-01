@@ -1,4 +1,4 @@
-"""profile_store: XP exists only when a second person confirms the work.
+"""profile_store: finished standup tasks earn XP by themselves; long ones are boss tasks.
 Temp DB and temp config only."""
 import json
 import os
@@ -59,86 +59,86 @@ def key(uid, title):
     return next(t["key"] for t in profile_stats.load_tasks(uid) if t["title"] == title)
 
 
-def refused(status, fn, *args):
-    try:
-        fn(*args)
-    except store.ProfileError as e:
-        assert e.status == status, (e.status, status, str(e))
-        return
-    raise AssertionError(f"expected ProfileError {status} from {fn.__name__}{args}")
+def xp(uid):
+    return store.total_xp(uid)
 
 
-def queue(viewer):
-    return {(i["user_id"], i["title"]) for i in store.confirm_queue(viewer, TODAY)}
+def paid(uid):
+    return [(r[0], r[1]) for r in db.get_connection().execute(
+        "SELECT title, points FROM xp_events WHERE user_id=? ORDER BY id", (uid,))]
 
 
-# who may confirm
-row = task("emp003", "Landing page", "Nupur")
-k = key("emp003", "Landing page")
-assert queue("emp002") == {("emp003", "Landing page")}
-assert queue("emp003") == set() and ("emp003", "Landing page") in queue("emp001")
-refused(403, store.confirm, "emp003", "emp003", k, TODAY)
-refused(403, store.confirm, "emp020", "emp003", k, TODAY)
-assert store.confirm("emp002", "emp003", k, TODAY) == {"points": 100}
-assert store.total_xp("emp003") == 100
-task("emp002", "Deck", "Abhinav")
-assert store.confirm("emp004", "emp002", key("emp002", "Deck"), TODAY) == {"points": 100}
+# a finished task pays by itself, whoever added it, and only once
+task("emp003", "Landing page", "Nupur")
+task("emp003", "Own idea", "")
+assert store.sync("emp003", TODAY) == 2 and xp("emp003") == 200, xp("emp003")
+assert store.sync("emp003", TODAY) == 0 and xp("emp003") == 200       # no double pay
 
-# never twice: again, after another daily copy, after a rename
-refused(409, store.confirm, "emp002", "emp003", k, TODAY)
-task("emp003", "Landing page", "Nupur", date="2026-12-10", carried="2026-12-09")
-refused(409, store.confirm, "emp002", "emp003", k, TODAY)
-run("UPDATE standup_tasks SET title='Landing page v2' WHERE id=?", (row,))
-refused(409, store.confirm, "emp002", "emp003", key("emp003", "Landing page v2"), TODAY)
-assert store.total_xp("emp003") == 100 and queue("emp001") == set()
+# not finished, deleted, delegated and left-employee work pays nothing
+task("emp003", "Still going", "Nupur", status="pending")
+task("emp003", "Dropped", "Nupur", status="deleted")
+assert store.sync("emp003", TODAY) == 0 and xp("emp003") == 200
+assert store.sync("emp010", TODAY) == 0                                  # left employee
 
-# un-ticked before confirmation
-r2 = task("emp003", "Banner", "Nupur")
-k2 = key("emp003", "Banner")
-run("UPDATE standup_tasks SET status='pending' WHERE id=?", (r2,))
-refused(409, store.confirm, "emp002", "emp003", k2, TODAY)
+# social tasks ticked on standup count as finished
+task("emp002", "Reel", "", status="need_for_approval")
+assert store.sync("emp002", TODAY) == 1 and xp("emp002") == 100
 
-# assigner must be exactly one other active person
-for title, frm in (("own", "Abhinav"), ("left", "Sid"), ("ghost", "Nobody"),
-                   ("twins", "Sam"), ("selfadded", "")):
-    task("emp003", title, frm)
-    refused(409, store.confirm, "emp001", "emp003", key("emp003", title), TODAY)
-assert queue("emp001") == set()
+# daily cap: three paid, the rest recorded at 0 and never paid later
+for i in range(5):
+    task("emp020", f"cap {i}", "", date="2026-12-08")
+store.sync("emp020", TODAY)
+assert sorted(p for _, p in paid("emp020")) == [0, 0, 100, 100, 100], paid("emp020")
+store.sync("emp020", TODAY)
+assert xp("emp020") == 300
 
-# launch date and the 14 day window
-task("emp003", "before launch", "Nupur", date="2026-11-30")
-refused(409, store.confirm, "emp002", "emp003", key("emp003", "before launch"), TODAY)
-task("emp003", "stale", "Nupur", date="2026-12-02")
-refused(409, store.confirm, "emp002", "emp003", key("emp003", "stale"), "2026-12-17")
-write_cfg(launch_date=None)
-refused(409, store.confirm, "emp002", "emp003", key("emp003", "stale"), TODAY)
-assert queue("emp001") == set()
-write_cfg(launch_date="2026-12-01")
+# nothing before launch, nothing in the future
+task("emp021", "before launch", "", date="2026-11-20")
+task("emp021", "tomorrow", "", date="2026-12-11")
+assert store.sync("emp021", TODAY) == 0 and xp("emp021") == 0
 
-# daily cap: three paying tasks per person per task day
-points = []
-for i in range(4):
-    task("emp020", f"cap {i}", "Nupur", date="2026-12-08")
-    points.append(store.confirm("emp002", "emp020", key("emp020", f"cap {i}"), TODAY)["points"])
-assert points == [100, 100, 100, 0], points
+# boss task: open 3+ working days (Mon 7 Dec -> Thu 10 Dec = 3), pays more, one a day
+for d in ("2026-12-07", "2026-12-08", "2026-12-09"):
+    task("emp004", "Brand book", "", status="pending", date=d, carried="2026-12-07" if d != "2026-12-07" else None)
+task("emp004", "Brand book", "", status="pending", date="2026-12-10", carried="2026-12-07")
+assert [(b["title"], b["days"]) for b in store.open_bosses("emp004", TODAY)] == [("Brand book", 3)]
+conn = db.get_connection()
+with conn:
+    conn.execute("UPDATE standup_tasks SET status='done' WHERE user_id='emp004' AND date=?", (TODAY,))
+conn.close()
+store.sync("emp004", TODAY)
+assert xp("emp004") == 250 and paid("emp004") == [("Brand book", 250)], paid("emp004")
+assert store.open_bosses("emp004", TODAY) == []                         # finished, no longer open
 
-# dismiss is final
-task("emp021", "nope", "Nupur")
-kd = key("emp021", "nope")
-refused(403, store.dismiss, "emp021", "emp021", kd, TODAY)
-store.dismiss("emp002", "emp021", kd, TODAY)
-assert ("emp021", "nope") not in queue("emp002")
-refused(409, store.confirm, "emp002", "emp021", kd, TODAY)
+# a second boss the same day pays the normal rate, not another boss prize
+for t in ("Deck A", "Deck B"):
+    for d, c in (("2026-12-07", None), ("2026-12-08", "2026-12-07"), ("2026-12-10", "2026-12-07")):
+        task("emp001", t, "", status="done" if d == "2026-12-10" else "pending", date=d, carried=c)
+store.sync("emp001", TODAY)
+assert sorted(p for _, p in paid("emp001")) == [100, 250], paid("emp001")
 
-cfg = store.load_config()
-assert store.level_for(0, cfg)["level"] == 1 and store.level_for(499, cfg)["level"] == 1
-assert store.level_for(500, cfg)["level"] == 2
-assert store.level_for(99999, cfg)["next"] is None
+# a short task is never a boss
+task("emp002", "Quick", "", date="2026-12-10")
+store.sync("emp002", TODAY)
+assert ("Quick", 100) in paid("emp002")
 
-# A former employee's name that a current one shares counts for nobody.
-ROSTER.append({"id": "emp030", "name": "Ravi", "status": "left"})
-ROSTER.append({"id": "emp031", "name": "Ravi"})
-task("emp003", "from old Ravi", "Ravi")
-refused(409, store.confirm, "emp031", "emp003", key("emp003", "from old Ravi"), TODAY)
-assert ("emp003", "from old Ravi") not in queue("emp031")
+# voided XP stays voided after another sync
+conn = db.get_connection()
+eid = conn.execute("SELECT id FROM xp_events WHERE user_id='emp003' LIMIT 1").fetchone()[0]
+conn.close()
+store.void_xp("emp001", eid, "not real")
+store.sync("emp003", TODAY)
+assert xp("emp003") == 100
+
+# sync_all is throttled, force overrides
+task("emp003", "Later", "")
+store._last_sync_all = 0.0
+store.sync_all(TODAY)
+assert xp("emp003") == 200
+task("emp003", "Later 2", "")
+store.sync_all(TODAY)
+assert xp("emp003") == 200                                               # inside 30 s window
+store.sync_all(TODAY, force=True)
+assert xp("emp003") == 300
+
 print("OK")

@@ -2,8 +2,7 @@
 My Profile game layer: a weekly team raid, kudos, an activity feed, titles
 and frames, and the week strip.
 
-Nothing in here creates XP. XP still exists only when a second person
-confirms work (profile_store). Everything here is read from, or built on,
+Nothing in here creates XP. XP comes only from finished standup tasks (profile_store). Everything here is read from, or built on,
 what that module and attendance already record, plus two small tables:
 profile_kudos and profile_titles.
 
@@ -24,7 +23,7 @@ import profile_store as store
 
 KUDOS_TAGS = ("Great work", "Saved me", "Fast", "Creative", "Helpful")
 KUDOS_PER_DAY = 3
-RAID_PER_PERSON = 3          # confirmed tasks per active person to beat the boss in a week
+RAID_PER_PERSON = 3          # finished tasks per active person to beat the boss in a week
 BOSSES = (
     ("Deadline Dragon", "Breathes fire on anything due Friday."),
     ("Scope Creep", "Grows a little every time nobody is looking."),

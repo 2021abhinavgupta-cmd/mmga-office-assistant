@@ -68,9 +68,9 @@ def post(url, status=200, **kw):
 
 
 # ── no session: 401 everywhere ────────────────────────────────────────
-for url in ("/api/profile", "/api/profile/people", "/api/profile/confirmations", "/api/profile/admin"):
+for url in ("/api/profile", "/api/profile/people", "/api/profile/admin"):
     get(url, 401)
-for url in ("/api/profile/confirm", "/api/profile/quote", "/api/profile/photo",
+for url in ("/api/profile/quote", "/api/profile/photo",
             "/api/profile/badges", "/api/profile/xp/1/void", "/api/profile/rewards/decide"):
     post(url, 401, json={})
 
@@ -100,16 +100,13 @@ get("/api/profile?u=emp010", 404)
 get("/api/profile?u=emp999", 404)
 assert [p["user_id"] for p in get("/api/profile/people")["people"]] == ["emp001", "emp002", "emp003"]
 
-# ── confirming ────────────────────────────────────────────────────────
-session["uid"] = "emp002"
-item = get("/api/profile/confirmations")["items"][0]
+# ── XP arrives by itself, and the old confirm routes are gone ─────────
 session["uid"] = "emp003"
-post("/api/profile/confirm", 403, json={"user_id": "emp003", "task_key": item["task_key"],
-                                        "action": "confirm", "viewer_id": "emp002"})
+assert get("/api/profile")["level"]["xp"] == 100, get("/api/profile")["level"]
+assert get("/api/profile")["rules"]["boss_xp"] == 250 and get("/api/profile")["bosses"] == []
+post("/api/profile/confirm", 404, json={"user_id": "emp003"})
+get("/api/profile/confirmations", 404)
 session["uid"] = "emp002"
-post("/api/profile/confirm", 400, json={"user_id": "emp003", "task_key": item["task_key"], "action": "x"})
-assert post("/api/profile/confirm", json={"user_id": "emp003", "task_key": item["task_key"],
-                                          "action": "confirm"})["points"] == 100
 # a badge shows publicly without its reason, counts or XP
 session["uid"] = "emp001"
 post("/api/profile/badges", json={"user_id": "emp003", "code": "the_clutch", "reason": "private reason"})

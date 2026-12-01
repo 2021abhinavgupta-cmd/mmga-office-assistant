@@ -2,7 +2,9 @@
   "launch_date": "2026-12-01",
   "task_xp": 100,
   "daily_task_cap": 3,
-  "confirm_days": 14,
+  "boss_days": 3,
+  "boss_xp": 250,
+  "boss_daily_cap": 1,
   "badge_xp": 500,
   "levels": [
     {"level": 1, "name": "Starter", "xp": 0},

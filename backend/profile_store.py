@@ -1,10 +1,10 @@
 """
 My Profile records: verified XP, badges, rewards and profile settings.
 
-XP exists only when a second person confirms work through a logged-in route.
-The standup data used to find that work is NOT trusted for identity (those
-routes take user ids from the request), so nothing becomes XP by itself.
-Every caller passes ids taken from the real session.
+XP is earned by finishing standup tasks. No one has to confirm them: sync()
+pays each finished task once, up to a daily cap, and long-running "boss"
+tasks pay more. Founders can still void an entry. The standup data is not
+trusted for identity, so every caller passes ids taken from the real session.
 """
 from __future__ import annotations
 
@@ -12,8 +12,9 @@ import io
 import json
 import logging
 import secrets
+import time
 from contextlib import contextmanager
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -102,29 +103,23 @@ def active_people() -> dict:
             if str(e.get("status", "active")).strip().lower() not in _INACTIVE}
 
 
-# ── which work can earn XP ────────────────────────────────────────────
+# ── which work earns XP ───────────────────────────────────────────────
+# A finished standup task earns XP by itself. Nobody has to confirm it.
+# A task that took BOSS_DAYS or more working days is a "boss task" and pays more.
 
-def _assigner_id(task: dict, people: dict) -> str:
-    """The one active person, other than the owner, whose whole name is on
-    the task. standup_tasks stores a name, so an ambiguous one counts for nobody."""
-    name = (task["assigner_name"] or "").strip().lower()
-    # Count former employees too: a name they shared with someone current is ambiguous.
-    ids = [e["id"] for e in utils._load_employees().get("employees", [])
-           if name and (e.get("name") or "").strip().lower() == name]
-    return ids[0] if len(ids) == 1 and ids[0] in people and ids[0] != task["user_id"] else ""
-
-
-def _is_eligible(task: dict, cfg: dict, today: str) -> bool:
-    launch, done = cfg.get("launch_date"), task["done_date"]
-    if task["status"] != "done" or not launch or done < launch:
-        return False
-    age = (date.fromisoformat(today) - date.fromisoformat(done)).days
-    return 0 <= age <= cfg["confirm_days"]
+def _working_days(start: str, end: str) -> int:
+    """Weekdays after `start` up to and including `end`."""
+    day, last, count = date.fromisoformat(start), date.fromisoformat(end), 0
+    while day < last:
+        day += timedelta(days=1)
+        if day.weekday() < 5:
+            count += 1
+    return count
 
 
 def _handled(conn, user_id: str) -> tuple:
-    """(keys, row ids) already confirmed or dismissed. Row ids catch a task
-    that was renamed afterwards and so has a new key."""
+    """(keys, row ids) that already have an XP entry or were dismissed. Row ids
+    catch a task that was renamed afterwards and so has a new key."""
     keys, rows = set(), set()
     for table in ("xp_events", "xp_dismissals"):
         for key, row_ids in conn.execute(
@@ -138,75 +133,80 @@ def _is_handled(task: dict, handled: tuple) -> bool:
     return task["key"] in handled[0] or bool(handled[1].intersection(task["row_ids"]))
 
 
-def confirm_queue(viewer_id: str, today: str) -> list:
-    people, cfg = active_people(), load_config()
-    if not cfg.get("launch_date"):
-        return []
-    items = []
-    for owner_id, owner in people.items():
-        if owner_id == viewer_id:
-            continue
-        candidates = []
-        for t in profile_stats.load_tasks(owner_id):
-            assigner = _assigner_id(t, people)
-            if assigner and _is_eligible(t, cfg, today) and \
-                    (viewer_id == assigner or viewer_id in APPROVERS):
-                candidates.append((t, assigner))
-        if not candidates:
-            continue
-        conn = _conn()
+def sync(user_id: str, today: str) -> int:
+    """Award XP for every finished task that has none yet. Returns the number
+    of new entries. Safe to run again and again: a task is paid once."""
+    cfg = load_config()
+    launch = cfg.get("launch_date")
+    if not launch or user_id not in active_people():
+        return 0
+    tasks = [t for t in profile_stats.load_tasks(user_id)
+             if t["status"] == "done" and t["done_date"] and launch <= t["done_date"] <= today]
+    if not tasks:
+        return 0
+    tasks.sort(key=lambda t: (t["done_date"], t["key"]))
+    added = 0
+    with _write() as conn:
+        handled = _handled(conn, user_id)
+        normal, boss = {}, {}
+        for day, kind, n in conn.execute(
+                "SELECT task_date, confirmed_by, COUNT(*) FROM xp_events WHERE user_id=? "
+                "AND source='task' AND points>0 AND voided_by IS NULL GROUP BY task_date, confirmed_by",
+                (user_id,)):
+            (boss if kind == "boss" else normal)[day] = (boss if kind == "boss" else normal).get(day, 0) + n
+        for t in tasks:
+            if _is_handled(t, handled):
+                continue
+            day = t["done_date"]
+            is_boss = _working_days(t["first_date"], day) >= cfg["boss_days"]
+            if is_boss and boss.get(day, 0) < cfg["boss_daily_cap"]:
+                points, kind = cfg["boss_xp"], "boss"
+                boss[day] = boss.get(day, 0) + 1
+            elif normal.get(day, 0) < cfg["daily_task_cap"]:
+                points, kind = cfg["task_xp"], "auto"
+                normal[day] = normal.get(day, 0) + 1
+            else:
+                points, kind = 0, "auto"
+            conn.execute(
+                "INSERT INTO xp_events (user_id, source, source_key, row_ids, title, points, "
+                "task_date, confirmed_by, awarded_on) VALUES (?,'task',?,?,?,?,?,?,?)",
+                (user_id, t["key"], json.dumps(t["row_ids"]), t["title"], points, day, kind, today))
+            added += 1
+    return added
+
+
+_SYNC_EVERY = 30.0
+_last_sync_all = 0.0
+
+
+def sync_all(today: str, force: bool = False) -> None:
+    """Sync everyone, at most once every 30 seconds. The raid and the team
+    rank read all XP, so they need every person up to date."""
+    global _last_sync_all
+    now = time.monotonic()
+    if not force and now - _last_sync_all < _SYNC_EVERY:
+        return
+    _last_sync_all = now
+    for user_id in active_people():
         try:
-            handled = _handled(conn, owner_id)
-        finally:
-            conn.close()
-        items += [{"user_id": owner_id, "name": owner["name"], "task_key": t["key"],
-                   "title": t["title"], "done_date": t["done_date"],
-                   "assigner_name": people[a]["name"]}
-                  for t, a in candidates if not _is_handled(t, handled)]
-    items.sort(key=lambda i: (i["done_date"], i["name"]), reverse=True)
-    return items
+            sync(user_id, today)
+        except Exception:
+            logger.exception("XP sync failed for %s", user_id)
 
 
-def _reviewable(viewer_id: str, owner_id: str, task_key: str, today: str) -> tuple:
-    if viewer_id == owner_id:
-        raise ProfileError("You can't confirm your own work.", 403)
-    people, cfg = active_people(), load_config()
-    task = next((t for t in profile_stats.load_tasks(owner_id) if t["key"] == task_key), None) \
-        if owner_id in people else None
-    assigner = _assigner_id(task, people) if task else ""
-    if not assigner or not _is_eligible(task, cfg, today):
-        raise ProfileError("That task can't earn XP.", 409)
-    if viewer_id not in people or (viewer_id != assigner and viewer_id not in APPROVERS):
-        raise ProfileError("Only the person who assigned it, Vidit or Kshitij can confirm it.", 403)
-    return task, cfg
-
-
-def confirm(viewer_id: str, owner_id: str, task_key: str, today: str) -> dict:
-    task, cfg = _reviewable(viewer_id, owner_id, task_key, today)
-    with _write() as conn:
-        if _is_handled(task, _handled(conn, owner_id)):
-            raise ProfileError("That task was already reviewed.", 409)
-        paid = conn.execute(
-            "SELECT COUNT(*) FROM xp_events WHERE user_id=? AND source='task' AND task_date=? "
-            "AND points>0 AND voided_by IS NULL", (owner_id, task["done_date"])).fetchone()[0]
-        points = cfg["task_xp"] if paid < cfg["daily_task_cap"] else 0
-        conn.execute(
-            "INSERT INTO xp_events (user_id, source, source_key, row_ids, title, points, "
-            "task_date, confirmed_by, awarded_on) VALUES (?,'task',?,?,?,?,?,?,?)",
-            (owner_id, task["key"], json.dumps(task["row_ids"]), task["title"], points,
-             task["done_date"], viewer_id, today))
-    return {"points": points}
-
-
-def dismiss(viewer_id: str, owner_id: str, task_key: str, today: str) -> None:
-    task, _ = _reviewable(viewer_id, owner_id, task_key, today)
-    with _write() as conn:
-        if _is_handled(task, _handled(conn, owner_id)):
-            raise ProfileError("That task was already reviewed.", 409)
-        conn.execute(
-            "INSERT INTO xp_dismissals (user_id, source_key, row_ids, dismissed_by, dismissed_on) "
-            "VALUES (?,?,?,?,?)",
-            (owner_id, task["key"], json.dumps(task["row_ids"]), viewer_id, today))
+def open_bosses(user_id: str, today: str) -> list:
+    """Tasks still open that have already run long enough to be boss tasks."""
+    cfg = load_config()
+    recent = (date.fromisoformat(today) - timedelta(days=4)).isoformat()
+    out = []
+    for t in profile_stats.load_tasks(user_id):
+        if t["status"] not in ("pending", "blocked") or t["last_date"] < recent:
+            continue
+        days = _working_days(t["first_date"], today)
+        if days >= cfg["boss_days"]:
+            out.append({"title": t["title"], "days": days})
+    out.sort(key=lambda b: -b["days"])
+    return out[:3]
 
 
 # ── levels ────────────────────────────────────────────────────────────

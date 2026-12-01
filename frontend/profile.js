@@ -234,7 +234,7 @@
     ];
     const goal = STREAK_GOALS.find((g) => g > s.streak);
     const helps = [
-      "Missions Completed: every task you ticked done in Daily Standup, all time. A confirmed one also earns XP.",
+      "Missions Completed: every task you ticked done in Daily Standup, all time. Finishing one also earns XP.",
       "On-Time Delivery: of your finished tasks that had a due date, the share you finished on or before it.",
       "Day Streak: working days in a row that you checked in. Weekends, holidays and approved leave do not break it. "
         + (goal ? "Next goal: " + goal + " days." : "You passed every streak goal."),
@@ -333,17 +333,23 @@
       .reduce((a, e) => a + (e.points || 0), 0);
     const cap = r.task_xp * r.daily_task_cap;
     quests.push({ icon: "bolt", title: "Daily XP", cur: Math.min(got, cap), max: cap, unit: "XP",
-      line: got >= cap ? "Daily limit reached. Back tomorrow." : "Confirmed tasks today",
+      line: got >= cap ? "Daily limit reached. Back tomorrow." : "Finished tasks today",
       chip: "+" + r.task_xp + " each", done: got >= cap,
-      how: "Finish a task a teammate assigned you and ask them to tap Confirm. Each confirmed task gives " +
-        r.task_xp + " XP, up to " + r.daily_task_cap + " a day." });
+      how: "Tick tasks done in Daily Standup. Each one gives " + r.task_xp + " XP by itself, up to " +
+        r.daily_task_cap + " a day. A boss task gives " + r.boss_xp + " on top of that limit." });
+    (p.bosses || []).forEach((b) => {
+      quests.push({ icon: "target", title: "Boss: " + b.title, cur: Math.min(b.days, r.boss_days), max: r.boss_days, unit: "days",
+        line: "Day " + b.days + ". Finish it for " + r.boss_xp + " XP", chip: "Boss", done: false,
+        how: "A task that stays open " + r.boss_days + " or more working days is a boss task. Finish it to win " +
+          r.boss_xp + " XP, once a day." });
+    });
 
     const upcoming = p.levels.find((l) => l.level === lv.level + 1);
     if (upcoming) {
       const need = lv.next - lv.xp;
       quests.push({ icon: "star", title: "Reach " + upcoming.name, cur: lv.xp - lv.floor, max: lv.next - lv.floor, unit: "XP",
         line: num(need) + " XP to go", chip: "Level " + upcoming.level, done: false,
-        how: "About " + Math.ceil(need / r.task_xp) + " more confirmed task" + (Math.ceil(need / r.task_xp) === 1 ? "" : "s") +
+        how: "About " + Math.ceil(need / r.task_xp) + " more finished task" + (Math.ceil(need / r.task_xp) === 1 ? "" : "s") +
           " (" + r.task_xp + " XP each). Founder badges give " + r.badge_xp + " XP." });
     } else {
       quests.push({ icon: "star", title: "Top level", cur: 1, max: 1, unit: "", line: "You are a Legend", chip: "Done", done: true,
@@ -444,8 +450,8 @@
     const r = (profile && profile.rules) || { task_xp: 100, daily_task_cap: 3, badge_xp: 500 };
     const steps = [
       ["Do the work", "Finish your tasks in Daily Standup and tick them done."],
-      ["A teammate confirms", "The person who gave you the task taps Confirm on their profile page. Vidit or Kshitij can confirm too. Nobody confirms their own work."],
-      ["You earn XP", r.task_xp + " XP for each confirmed task, up to " + r.daily_task_cap + " tasks a day (" + r.task_xp * r.daily_task_cap + " XP)."],
+      ["You earn XP", "Each finished task gives " + r.task_xp + " XP by itself, up to " + r.daily_task_cap + " tasks a day (" + r.task_xp * r.daily_task_cap + " XP). Nobody has to confirm it."],
+      ["Beat the boss", "A task that stays open " + r.boss_days + " or more working days is a boss task. Finish it and win " + r.boss_xp + " XP, once a day."],
       ["Level up", "XP fills your bar. There are 8 levels, from Starter to Legend. Levels 6, 7 and 8 have proposed rewards that founders must approve."],
       ["Collect badges", "Some badges unlock by themselves, like finishing 100 tasks. Others are awarded by founders and give " + r.badge_xp + " XP."],
       ["Tap everything", "Tap a number, a quest, a badge or a level to see what it means."],
@@ -532,7 +538,7 @@
       const li = el("li");
       const text = el("div");
       text.append(el("div", e.voided_reason ? "voided" : null, e.title + " (+" + e.points + " XP)"),
-        el("div", "small", e.awarded_on + ", confirmed by " + e.confirmed_by +
+        el("div", "small", e.awarded_on + (e.confirmed_by === "boss" ? ", boss task" : e.confirmed_by === "auto" ? ", finished" : ", confirmed by " + e.confirmed_by) +
           (e.voided_reason ? ". Voided: " + e.voided_reason : e.points ? "" : ". Daily limit reached")));
       li.append(text);
       if (p.view === "approver" && !e.voided_reason) {
@@ -557,10 +563,9 @@
   function renderHow(p) {
     const r = p.rules;
     $("how-list").replaceChildren(...[
-      "Finish a task a teammate assigned to you. They confirm it, or Vidit or Kshitij do.",
-      "Each confirmed task gives " + r.task_xp + " XP, for up to " + r.daily_task_cap + " tasks a day.",
-      "Tasks can be confirmed for " + r.confirm_days + " days. Nobody can confirm their own work.",
-      "Tasks you add yourself count in your stats but give no XP.",
+      "Finish a task in Daily Standup. It gives " + r.task_xp + " XP by itself, for up to " + r.daily_task_cap + " tasks a day.",
+      "A task that stays open " + r.boss_days + " or more working days is a boss task. It gives " + r.boss_xp + " XP, once a day, on top of that limit.",
+      "Founders can void an entry that was not real work.",
       "Badges awarded by founders give " + r.badge_xp + " XP. Automatic badges give none.",
       "Rewards need founder approval. Proposed rewards are not promised.",
       "Colleagues see your photo, name, role, line, level and badges. Founders can also see your numbers.",
@@ -577,24 +582,6 @@
       o.value = b.code;
       return o;
     }));
-  }
-
-  async function loadConfirmations() {
-    const { items } = await api("/api/profile/confirmations");
-    $("confirm-list").replaceChildren(...items.map((i) => {
-      const li = el("li");
-      const text = el("div");
-      text.append(el("div", null, i.title),
-        el("div", "small", i.name + ", done " + i.done_date + ", assigned by " + i.assigner_name));
-      const yes = el("button", null, "Confirm");
-      const no = el("button", "ghost", "Dismiss");
-      const body = (action) => ({ user_id: i.user_id, task_key: i.task_key, action });
-      yes.addEventListener("click", () => act(yes, () => send("/api/profile/confirm", body("confirm"))));
-      twoTap(no, (b) => act(b, () => send("/api/profile/confirm", body("dismiss"))));
-      li.append(text, yes, no);
-      return li;
-    }));
-    return items.length;
   }
 
   async function loadApprovals() {
@@ -787,15 +774,9 @@
     if (mine) renderViewer(p);
     else api("/api/profile").then(renderViewer).catch(() => {});
 
-    const waiting = await loadConfirmations();
     const decisions = p.viewer_is_approver ? await loadApprovals() : 0;
-    if (p.viewer_is_approver) {
-      $("confirm-card").querySelector("p").textContent =
-        "Finished work that was assigned by a teammate. Founders can confirm any of it, except their own.";
-    }
-    $("confirm-card").hidden = !(mine && waiting);
     $("approve-card").hidden = !(mine && decisions);
-    const total = waiting + decisions;
+    const total = decisions;
     $("bell-count").textContent = total;
     $("bell-count").hidden = !total;
     celebrate(p, seen);
@@ -806,9 +787,8 @@
   $("bell").addEventListener("click", () => {
     const total = Number($("bell-count").textContent) || 0;
     if (!total) { say("Nothing is waiting for you."); return; }
-    if (profile && profile.view !== "own") { location.href = "profile.html#confirm-card"; return; }
-    const card = $("confirm-card").hidden ? $("approve-card") : $("confirm-card");
-    card.scrollIntoView({ behavior: "smooth" });
+    if (profile && profile.view !== "own") { location.href = "profile.html#approve-card"; return; }
+    $("approve-card").scrollIntoView({ behavior: "smooth" });
   });
 
   $("quote-edit").addEventListener("click", () => {
@@ -898,7 +878,7 @@
   art(document.querySelector(".side-art"), "mountain.png");
   load()
     .then(() => {
-      if (location.hash === "#confirm-card") $("confirm-card").scrollIntoView();
+      if (location.hash === "#approve-card" && !$("approve-card").hidden) $("approve-card").scrollIntoView();
     })
     .catch((e) => say(e.message));
   api("/api/profile/people").then((d) => { people = d.people; }).catch(() => {});
