@@ -93,6 +93,7 @@
           <div class="who">
             <h2 id="name"></h2>
             <p id="role" class="role"></p>
+            <p id="title-line" class="title-line"><span id="title-chip" class="title-chip" hidden></span><button id="title-edit" type="button" class="link" hidden>Choose a title</button></p>
             <p id="online" class="online" hidden>Online</p>
             <div class="quote-line">
               <p id="quote" class="quote"></p>
@@ -121,6 +122,11 @@
           <div id="quest-list" class="quest-list"></div>
         </section>
 
+        <section id="week-card" class="panel weekcard private" hidden>
+          <header class="panel-head"><h3>This week</h3><span class="hint">Your check-ins, Monday to Friday</span></header>
+          <ol id="week" class="week"></ol>
+        </section>
+
         <section class="panel badges-card">
           <header class="panel-head"><h3>Achievements</h3><button type="button" class="view-all" data-open="badges">View All &#8594;</button></header>
           <div id="badges" class="badges"></div>
@@ -141,10 +147,38 @@
           <div id="next-reward" class="ticket"></div>
           <ol id="track" class="track"></ol>
         </section>
+
+        <section id="raid-card" class="panel raid" hidden>
+          <header class="panel-head"><h3>Boss Raid</h3><span id="raid-week" class="hint">This week</span></header>
+          <div class="raid-body">
+            <div id="raid-emblem" class="emblem" aria-hidden="true"></div>
+            <div class="raid-words">
+              <b id="raid-name"></b>
+              <p id="raid-blurb" class="small"></p>
+            </div>
+          </div>
+          <div class="hp"><i id="raid-hp"></i></div>
+          <p id="raid-count" class="raid-count"></p>
+          <p id="raid-meta" class="small"></p>
+          <p class="small">Every task a teammate confirms is one hit on the boss. Beat it together before Sunday.</p>
+          <ul id="raid-history" class="raid-history"></ul>
+        </section>
+
+        <section id="feed-card" class="panel feed" hidden>
+          <header class="panel-head"><h3>Happening now</h3><span class="hint">Updates by itself</span></header>
+          <ul id="feed" class="feed-list"></ul>
+        </section>
       </div>
     </div>
 
     <div class="below">
+      <section id="kudos-card" class="panel card kudos" hidden>
+        <h3 id="kudos-title"></h3>
+        <p id="kudos-sub" class="small"></p>
+        <div id="kudos-send" class="tags"></div>
+        <ul id="kudos-list" class="rows"></ul>
+      </section>
+
       <section id="journey" class="panel card journey private" hidden>
         <h3>Your journey</h3>
         <p class="small">Eight levels. Tap one to see what it needs.</p>
@@ -193,6 +227,12 @@
 <dialog id="play" aria-labelledby="play-title">
   <header class="panel-head"><h3 id="play-title">How to play</h3><button type="button" id="play-close" class="ghost">Close</button></header>
   <ol id="play-steps" class="steps"></ol>
+</dialog>
+
+<dialog id="titles-dialog" aria-labelledby="titles-title">
+  <header class="panel-head"><h3 id="titles-title">Choose a title</h3><button type="button" id="titles-close" class="ghost">Close</button></header>
+  <p class="small pad">Titles unlock with your levels and badges. The one you pick shows under your name.</p>
+  <div id="titles-list" class="tags pad"></div>
 </dialog>
 
 <dialog id="detail" aria-labelledby="detail-title">

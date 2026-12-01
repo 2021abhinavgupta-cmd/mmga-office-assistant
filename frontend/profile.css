@@ -235,6 +235,61 @@ dialog .rows li:first-child { border-top: 0; }
   .legend { flex: 1 1 150px; }
   .ticket { margin: 12px; flex-wrap: wrap; }
 }
+/* ---- live game layer ---- */
+.title-line { display: flex; align-items: center; gap: calc(10 * var(--u)); margin-top: calc(6 * var(--u)); min-height: calc(24 * var(--u)); }
+.title-chip { padding: 2px calc(12 * var(--u)); border-radius: 99px; background: rgba(238,106,31,.2); border: 1px solid var(--orange); color: #ffb27a; font-size: calc(13 * var(--u)); font-weight: 600; }
+.portrait { transition: box-shadow .4s; }
+.portrait[data-frame="bronze"] { box-shadow: 0 0 0 3px #b87333, 0 0 22px rgba(184,115,51,.55); }
+.portrait[data-frame="silver"] { box-shadow: 0 0 0 3px #c9d0da, 0 0 24px rgba(201,208,218,.5); }
+.portrait[data-frame="gold"] { box-shadow: 0 0 0 4px #d9a441, 0 0 30px rgba(255,208,100,.65); animation: glimmer 3s ease-in-out infinite; }
+@keyframes glimmer { 50% { box-shadow: 0 0 0 4px #ffe08a, 0 0 42px rgba(255,208,100,.9); } }
+.pad { padding: 0 24px 12px; }
+.tags { display: flex; flex-wrap: wrap; gap: calc(9 * var(--u)); margin-top: calc(10 * var(--u)); }
+.tags button { padding: calc(9 * var(--u)) calc(16 * var(--u)); background: #2a2723; border: 1px solid var(--line); color: var(--text); border-radius: 99px; font-size: calc(14 * var(--u)); }
+.tags button:hover:not(:disabled) { background: var(--orange); color: #180c05; border-color: var(--orange); }
+.tags button.on { background: var(--orange); color: #180c05; }
+
+.weekcard { margin-top: calc(18 * var(--u)); padding-bottom: calc(16 * var(--u)); }
+.week { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(10 * var(--u)); padding: calc(15 * var(--u)) calc(17 * var(--u)) 0; }
+.week li { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: calc(10 * var(--u)) 4px; border-radius: calc(12 * var(--u)); background: #2a2723; border: 1px solid var(--line); font-size: calc(13 * var(--u)); }
+.week b { font-size: calc(14 * var(--u)); }
+.week .dot { width: calc(30 * var(--u)); height: calc(30 * var(--u)); border-radius: 50%; display: grid; place-items: center; border: 2px solid #5a544a; color: var(--muted); font-size: calc(12 * var(--u)); }
+.week .dot svg { width: calc(18 * var(--u)); height: calc(18 * var(--u)); }
+.week .in .dot { background: var(--orange); border-color: var(--orange); color: #180c05; }
+.week .today .dot { border-color: var(--orange); color: var(--orange); animation: nudge 1.8s ease-in-out infinite; }
+.week .missed .dot { border-style: dashed; }
+.week .later { opacity: .55; }
+.week .off .dot, .week .leave .dot { background: #3a362f; }
+
+.raid { margin-top: calc(15 * var(--u)); padding-bottom: calc(18 * var(--u)); }
+.raid > p, .raid > .hp, .raid > ul { margin-left: calc(23 * var(--u)); margin-right: calc(23 * var(--u)); }
+.raid-body { display: flex; align-items: center; gap: calc(16 * var(--u)); padding: calc(16 * var(--u)) calc(23 * var(--u)) calc(8 * var(--u)); }
+.emblem { width: calc(70 * var(--u)); height: calc(70 * var(--u)); flex: none; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #8a63c9, #3a2460);
+  border: 3px solid var(--orange); font: 400 calc(24 * var(--u)) var(--heavy); color: var(--cream); letter-spacing: 1px; }
+.emblem.hit { animation: shake .6s ease; }
+@keyframes shake { 0%,100% { transform: none; } 20% { transform: translateX(-8px) rotate(-6deg); } 40% { transform: translateX(8px) rotate(6deg); } 60% { transform: translateX(-5px); } 80% { transform: translateX(5px); } }
+.raid-words b { font: 700 calc(21 * var(--u))/1.2 var(--serif); display: block; }
+.hp { height: calc(16 * var(--u)); background: #4a443b; border-radius: 99px; overflow: hidden; border: 1px solid #6a6357; }
+.hp i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #c0392b, #ee6a1f); border-radius: 99px; transition: width 1s ease; }
+.raid-count { margin-top: calc(8 * var(--u)); font-weight: 700; font-size: calc(15 * var(--u)); }
+.raid.defeated .emblem { filter: grayscale(1); opacity: .6; }
+.raid.defeated .raid-count { color: #8be3a1; }
+.raid-history { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin-top: calc(10 * var(--u)); }
+.raid-history li { padding: 2px calc(9 * var(--u)); border-radius: 99px; background: #2a2723; font-size: calc(11.5 * var(--u)); color: var(--muted); }
+.raid-history li.won { color: #8be3a1; }
+
+.feed { margin-top: calc(15 * var(--u)); padding-bottom: calc(14 * var(--u)); }
+.feed-list { list-style: none; padding: calc(6 * var(--u)) calc(23 * var(--u)) 0; }
+.feed-list li { display: flex; gap: calc(11 * var(--u)); align-items: flex-start; padding: calc(9 * var(--u)) 0; border-top: 1px solid var(--line); font-size: calc(14 * var(--u)); }
+.feed-list li:first-child { border-top: 0; }
+.feed-list li::before { content: ""; flex: none; width: calc(10 * var(--u)); height: calc(10 * var(--u)); margin-top: calc(6 * var(--u)); border-radius: 50%; background: var(--orange); }
+.feed-list li.f-badge::before { background: #d9a441; }
+.feed-list li.f-level::before { background: #8a63c9; }
+.feed-list li.f-raid::before { background: #3fd06b; }
+.feed-list li.fresh { animation: fresh 2.4s ease; }
+@keyframes fresh { from { background: rgba(238,106,31,.35); transform: translateX(-10px); } }
+.feed-list small { display: block; color: var(--muted); font-size: calc(12 * var(--u)); }
+
 /* ---- game layer ---- */
 .play-btn { display: inline-flex; align-items: center; gap: calc(8 * var(--u)); margin: calc(-3 * var(--u)) 0 0 calc(22 * var(--u)); height: calc(36 * var(--u));
   padding: 0 calc(14 * var(--u)); background: rgba(20,19,18,.72); border: 1px solid var(--orange); color: var(--text); border-radius: 99px; font-size: calc(14 * var(--u)); }
@@ -344,9 +399,12 @@ dialog .rows li:first-child { border-top: 0; }
   .quest-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .path { grid-template-columns: repeat(8, 84px); }
   .hint { display: none; }
+  .week { gap: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .bar i { transition: none; }
   .bar i::after, .stat > svg, .badge::after, .stop.now .node, .play-btn.new, .stats, .quests, .badges-card, .month, .rewards, .journey { animation: none !important; }
   .confetti { display: none; }
+  .portrait[data-frame="gold"], .emblem.hit, .week .today .dot, .feed-list li.fresh { animation: none !important; }
+  .hp i { transition: none; }
 }

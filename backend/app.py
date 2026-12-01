@@ -148,6 +148,8 @@ from routes.sop import sop_bp
 app.register_blueprint(sop_bp)
 from routes.profile import profile_bp
 app.register_blueprint(profile_bp)
+from routes.profile_game import profile_game_bp
+app.register_blueprint(profile_game_bp)
 
 
 @app.route("/l/<code>")

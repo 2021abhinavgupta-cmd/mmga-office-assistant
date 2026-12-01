@@ -627,6 +627,144 @@
     $("mission-count").hidden = !open;
   }
 
+  // ---- live game layer: raid, feed, kudos, week, title ----
+  let game = null, feedTop = "";
+
+  const whenLabel = (d) => {
+    const yesterday = new Date(Date.now() - 864e5).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    return d === todayIST() ? "Today" : d === yesterday ? "Yesterday" : d;
+  };
+
+  function renderRaid(g, p) {
+    const r = g.raid;
+    $("raid-card").hidden = false;
+    $("raid-card").classList.toggle("defeated", r.defeated);
+    $("raid-name").textContent = r.boss;
+    $("raid-blurb").textContent = r.blurb;
+    $("raid-emblem").textContent = r.boss.split(" ").map((w) => w[0]).join("");
+    $("raid-week").textContent = "Week of " + r.week_start;
+    const left = r.target - r.hits;
+    $("raid-hp").style.width = (r.defeated ? 0 : 100 * left / r.target) + "%";
+    $("raid-count").textContent = r.defeated
+      ? "Defeated. The team landed " + r.total_hits + " hits."
+      : left + " HP left of " + r.target;
+    $("raid-meta").textContent = (r.defeated ? "Boss down for this week. " : r.days_left + " day" + (r.days_left === 1 ? "" : "s") + " left. ")
+      + "You landed " + r.mine + " hit" + (r.mine === 1 ? "" : "s") + ".";
+    $("raid-history").replaceChildren(...r.history.map((h) =>
+      el("li", h.defeated ? "won" : "", h.boss + (h.defeated ? ", beaten" : ", got away"))));
+
+    // New hits since this person last looked: shake the boss and say so.
+    const key = "lumina_raid_" + p.viewer_id;
+    let seen = null;
+    try { seen = JSON.parse(localStorage.getItem(key)); } catch (e) { seen = null; }
+    try { localStorage.setItem(key, JSON.stringify({ week: r.week_start, total: r.total_hits })); } catch (e) { /* none */ }
+    if (seen && seen.week === r.week_start && r.total_hits > seen.total) {
+      const n = r.total_hits - seen.total;
+      const emblem = $("raid-emblem");
+      emblem.classList.remove("hit");
+      void emblem.offsetWidth;
+      emblem.classList.add("hit");
+      toast(r.defeated && seen.total < r.target ? "The team beat " + r.boss + "!" : "The team hit " + r.boss + " " + n + " more time" + (n === 1 ? "" : "s"));
+      if (r.defeated && seen.total < r.target) confetti(60);
+    }
+  }
+
+  function renderFeed(g) {
+    const items = g.feed;
+    const keyOf = (i) => i.date + "|" + i.text;
+    const fresh = feedTop ? items.findIndex((i) => keyOf(i) === feedTop) : 0;
+    $("feed-card").hidden = false;
+    $("feed").replaceChildren(...(items.length ? items.map((i, n) => {
+      const li = el("li", "f-" + i.kind + (feedTop && (fresh === -1 ? n < 3 : n < fresh) ? " fresh" : ""));
+      const words = el("div", null, i.text);
+      words.append(el("small", null, whenLabel(i.date)));
+      li.append(words);
+      return li;
+    }) : [el("li", "small", "Nothing yet. Level-ups, badges and kudos show up here.")]));
+    feedTop = items.length ? keyOf(items[0]) : "";
+  }
+
+  function renderWeek(g) {
+    if (!g.week) return;
+    const label = { in: "In", today: "", missed: "Missed", later: "", off: "Off", leave: "Leave" };
+    $("week").replaceChildren(...g.week.map((d) => {
+      const li = el("li", d.state);
+      const dot = el("span", "dot");
+      if (d.state === "in") dot.append(icon("check")); else dot.textContent = label[d.state];
+      li.append(el("b", null, d.day), dot);
+      return li;
+    }));
+  }
+
+  function renderKudos(g, p) {
+    const own = p.view === "own";
+    $("kudos-card").hidden = false;
+    $("kudos-title").textContent = own ? "Kudos you received" : "Give kudos to " + p.name;
+    $("kudos-send").hidden = own;
+    $("kudos-list").hidden = !own;
+    if (own) {
+      $("kudos-sub").textContent = g.kudos_week + " this week. Kudos give no XP, they are just a thank you.";
+      $("kudos-list").replaceChildren(...(g.kudos_received.length ? g.kudos_received.map((k) => {
+        const li = el("li");
+        li.append(el("div", null, k.from + ": " + k.tag), el("div", "small", whenLabel(k.date)));
+        return li;
+      }) : [el("li", "small", "None yet. When a teammate sends one, it shows here.")]));
+      return;
+    }
+    $("kudos-sub").textContent = g.kudos_week + " this week. You have " + g.kudos_left + " left today. Kudos give no XP.";
+    $("kudos-send").replaceChildren(...g.kudos_tags.map((tag) => {
+      const b = el("button", null, tag);
+      b.disabled = g.kudos_left < 1;
+      b.addEventListener("click", async () => {
+        b.disabled = true;
+        try {
+          await send("/api/profile/kudos", { to: p.user_id, tag });
+          toast("Kudos sent to " + p.name);
+          confetti(18);
+          await refreshGame();
+        } catch (e) { say(e.message); b.disabled = false; }
+      });
+      return b;
+    }));
+  }
+
+  function renderTitle(g, p) {
+    $("title-chip").textContent = g.title;
+    $("title-chip").hidden = !g.title;
+    $("title-edit").hidden = p.view !== "own";
+    $("title-edit").textContent = g.title ? "Change title" : "Choose a title";
+    document.querySelector(".portrait").dataset.frame = g.frame;
+  }
+
+  async function refreshGame() {
+    if (!profile) return;
+    const g = await api("/api/profile/game" + (target ? "?u=" + encodeURIComponent(target) : ""));
+    game = g;
+    renderRaid(g, profile);
+    renderFeed(g);
+    renderWeek(g);
+    renderKudos(g, profile);
+    renderTitle(g, profile);
+  }
+
+  $("title-edit").addEventListener("click", () => {
+    if (!game || !game.titles) return;
+    const pick = async (title) => {
+      try { await send("/api/profile/title", { title }); $("titles-dialog").close(); await refreshGame(); }
+      catch (e) { say(e.message); }
+    };
+    const none = el("button", game.title ? "" : "on", "No title");
+    none.addEventListener("click", () => pick(""));
+    $("titles-list").replaceChildren(none, ...game.titles.map((t) => {
+      const b = el("button", t === game.title ? "on" : "", t);
+      b.addEventListener("click", () => pick(t));
+      return b;
+    }));
+    $("titles-dialog").showModal();
+  });
+  $("titles-close").addEventListener("click", () => $("titles-dialog").close());
+  setInterval(() => { if (!document.hidden) refreshGame().catch(() => {}); }, 45000);
+
   async function load() {
     const p = await api("/api/profile" + (target ? "?u=" + encodeURIComponent(target) : ""));
     profile = p;
@@ -662,6 +800,7 @@
     $("bell-count").hidden = !total;
     celebrate(p, seen);
     firstLoad = false;
+    refreshGame().catch(() => {});
   }
 
   $("bell").addEventListener("click", () => {
