@@ -5,125 +5,174 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>My Profile | Lumina</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400;1,8..60,500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="profile.css">
 </head>
 <body>
 <script src="auth.js"></script>
 
+<svg xmlns="http://www.w3.org/2000/svg" hidden>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M10 20v-5h4v5"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="11" cy="13" r="8.5"/><circle cx="11" cy="13" r="4.5"/><circle cx="11" cy="13" r="1"/><path d="m12 12 7-7M16 5h4v4"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.4c2.2.8 3.5 2.700 3.5 5.600"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 12.500l9 5 9-5M3 16.500l9 5 9-5"/></symbol>
+  <symbol id="i-gift" viewBox="0 0 24 24"><path d="M4 11h16v10H4zM2.500 7h19v4h-19zM12 7v14M12 7C10 3 6.500 3 6.500 5S9 7 12 7zm0 0c2-4 5.500-4 5.500-2S15 7 12 7z"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.500 3.500-7 8-7s8 2.500 8 7"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 1 1 12 0v6l2 2H4l2-2zM10 21h4"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1-4L16.500 4.500a2.100 2.100 0 0 1 3 3L8 19zM14.500 6.500l3 3"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.500 2 4.500 13.500H11L10 22l9.500-12H13z"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 2c1 4-1.500 5.500-3.500 8C7 12 6 13.500 6 15.500A6 6 0 0 0 12 22a6 6 0 0 0 6-6.500c0-2.500-1.500-4.500-2.500-5.500 0 2-1 3-2 3.500C14 9.500 14.500 5 12 2zM12 22c-1.700 0-3-1.200-3-3 0-2 2-3 3-5 1 2 3 3 3 5 0 1.800-1.300 3-3 3z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M6 11h12v10H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></symbol>
+</svg>
+
 <div class="shell">
   <aside class="side">
-    <div class="brand">LUMINA<small>by MMGA</small></div>
+    <div class="brand">
+      <svg class="spark" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 0c1.5 12 6 17.500 20 20-14 2.500-18.500 8-20 20-1.500-12-6-17.500-20-20C14 17.500 18.500 12 20 0z"/></svg>
+      <div><b>LUMINA</b><small>BY MMGA</small></div>
+    </div>
     <nav>
-      <a href="dashboard.html">Dashboard</a>
-      <a href="standup.html">Daily Standup</a>
-      <a href="everyone-tasks.html">Everyone's Tasks</a>
-      <a href="projects.html">Project Board</a>
-      <a href="leave.html">Calendar</a>
-      <a href="sop.html">SOP Arcade</a>
-      <a href="profile.html" class="on" aria-current="page">My Profile</a>
+      <a href="dashboard.html"><svg><use href="#i-home"/></svg>Command Centre</a>
+      <a href="standup.html"><svg><use href="#i-target"/></svg>My Missions<span id="mission-count" class="count" hidden></span></a>
+      <a href="everyone-tasks.html"><svg><use href="#i-people"/></svg>The Squad</a>
+      <a href="projects.html"><svg><use href="#i-layers"/></svg>Projects</a>
+      <a href="#rewards" id="nav-rewards"><svg><use href="#i-gift"/></svg>Rewards</a>
+      <a href="profile.html" class="on" aria-current="page"><svg><use href="#i-person"/></svg>My Profile</a>
     </nav>
     <div class="side-art art" data-art="mountain.png"></div>
     <div class="mmga">MMGA</div>
   </aside>
 
   <main>
+    <div class="banner art" data-art="banner.jpg" aria-hidden="true"></div>
+
     <header class="top">
       <h1 id="page-title">My Profile</h1>
-      <div class="search">
-        <input id="search" type="search" placeholder="Find a teammate" autocomplete="off" aria-label="Find a teammate">
-        <ul id="search-results" hidden></ul>
+      <div class="tools">
+        <div class="search">
+          <button id="search-toggle" type="button" class="tool" aria-label="Find a teammate" aria-expanded="false"><svg><use href="#i-search"/></svg></button>
+          <div id="search-box" class="pop" hidden>
+            <input id="search" type="search" placeholder="Find a teammate" autocomplete="off" aria-label="Find a teammate">
+            <ul id="search-results" hidden></ul>
+          </div>
+        </div>
+        <button id="bell" class="tool bell" type="button" aria-label="Items waiting for you"><svg><use href="#i-bell"/></svg><span id="bell-count" hidden></span></button>
+        <div class="account">
+          <button id="menu-toggle" type="button" class="me" aria-label="Menu" aria-expanded="false">
+            <span class="avatar"><span id="avatar-initials"></span><img id="avatar-photo" alt="" hidden></span>
+            <svg><use href="#i-chevron"/></svg>
+          </button>
+          <div id="menu" class="pop" hidden>
+            <a href="profile.html">My profile</a>
+            <a href="leave.html">Calendar</a>
+            <a href="sop.html">SOP Arcade</a>
+            <button id="logout" type="button">Log out</button>
+          </div>
+        </div>
       </div>
-      <button id="bell" class="bell" type="button" aria-label="Items waiting for you">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 1 1 12 0v6l2 2H4l2-2zM10 21h4"/></svg>
-        <span id="bell-count" hidden></span>
-      </button>
     </header>
 
     <p id="message" class="message" role="status" hidden></p>
 
-    <section class="hero">
-      <div class="card person">
-        <div class="portrait">
-          <div class="sun"></div>
-          <img id="photo" alt="" hidden>
-          <span id="initials"></span>
-          <button id="photo-edit" type="button" class="edit" hidden>Edit photo</button>
-          <input id="photo-file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
-        </div>
-        <div class="who">
-          <h2 id="name"></h2>
-          <p id="role" class="role"></p>
-          <p id="online" class="online" hidden>Online</p>
-          <p id="quote" class="quote"></p>
-          <form id="quote-form" hidden>
-            <input id="quote-input" maxlength="80" aria-label="Your line">
-            <button type="submit">Save</button>
-            <button type="button" id="quote-cancel" class="ghost">Cancel</button>
-          </form>
-          <button id="quote-edit" type="button" class="link" hidden>Edit your line</button>
-          <p id="level" class="level"></p>
-          <div id="xp" hidden>
-            <div class="bar"><i id="xp-fill"></i></div>
-            <p id="xp-text" class="small"></p>
+    <div class="board">
+      <div class="col-left">
+        <section class="person">
+          <div class="portrait">
+            <div class="sun"></div>
+            <img id="photo" alt="" hidden>
+            <span id="initials"></span>
+            <button id="photo-edit" type="button" class="edit" aria-label="Edit photo" hidden><svg><use href="#i-pencil"/></svg></button>
+            <input id="photo-file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
           </div>
-        </div>
+          <div class="who">
+            <h2 id="name"></h2>
+            <p id="role" class="role"></p>
+            <p id="online" class="online" hidden>Online</p>
+            <div class="quote-line">
+              <p id="quote" class="quote"></p>
+              <button id="quote-edit" type="button" class="link" hidden>Edit your line</button>
+            </div>
+            <form id="quote-form" hidden>
+              <input id="quote-input" maxlength="80" aria-label="Your line">
+              <button type="submit">Save</button>
+              <button type="button" id="quote-cancel" class="ghost">Cancel</button>
+            </form>
+            <div class="level-row">
+              <p id="level" class="level"><b id="level-number"></b><i id="level-name"></i></p>
+              <div id="xp" class="xp" hidden>
+                <p id="xp-text"></p>
+                <div class="bar"><i id="xp-fill"></i></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="stats" class="stats private" hidden></section>
+
+        <section class="panel badges-card">
+          <header class="panel-head"><h3>Achievements</h3><button type="button" class="view-all" data-open="badges">View All &#8594;</button></header>
+          <div id="badges" class="badges"></div>
+        </section>
       </div>
-      <div class="banner art" data-art="banner.jpg"><p>Make it<br>count.</p></div>
-    </section>
 
-    <section id="stats" class="stats private" hidden></section>
+      <div class="col-right">
+        <section id="month" class="month private" hidden>
+          <header class="panel-head"><h3>This Month&#8217;s Progress</h3></header>
+          <div class="month-body">
+            <div id="ring" class="ring"><div><b id="ring-pct"></b><span id="ring-text"></span></div></div>
+            <ul id="ring-legend" class="legend"></ul>
+          </div>
+        </section>
 
-    <div class="mid">
-      <section id="month" class="card paper private" hidden>
-        <h3>This Month's Progress</h3>
-        <div class="month-body">
-          <div id="ring" class="ring"><div><b id="ring-pct"></b><span id="ring-text"></span></div></div>
-          <ul id="ring-legend" class="legend"></ul>
-        </div>
-      </section>
-      <section class="card badges-card">
-        <h3>Achievements</h3>
-        <div id="badges" class="badges"></div>
-      </section>
+        <section id="rewards-card" class="panel rewards private" hidden>
+          <header class="panel-head"><h3>Rewards &amp; Unlocks</h3><button type="button" class="view-all" data-open="rewards">View All &#8594;</button></header>
+          <div id="next-reward" class="ticket"></div>
+          <ol id="track" class="track"></ol>
+        </section>
+      </div>
     </div>
 
-    <section id="rewards-card" class="card rewards private" hidden>
-      <div id="next-reward" class="next"></div>
-      <ol id="track" class="track"></ol>
-    </section>
+    <div class="below">
+      <section id="confirm-card" class="panel card" hidden>
+        <h3>To confirm</h3>
+        <p class="small">Finished work you assigned. Confirm it to give your teammate XP.</p>
+        <ul id="confirm-list" class="rows"></ul>
+      </section>
 
-    <section id="confirm-card" class="card" hidden>
-      <h3>To confirm</h3>
-      <p class="small">Finished work you assigned. Confirm it to give your teammate XP.</p>
-      <ul id="confirm-list" class="rows"></ul>
-    </section>
+      <section id="approve-card" class="panel card" hidden>
+        <h3>Rewards waiting for a decision</h3>
+        <ul id="approve-list" class="rows"></ul>
+      </section>
 
-    <section id="approve-card" class="card" hidden>
-      <h3>Rewards waiting for a decision</h3>
-      <ul id="approve-list" class="rows"></ul>
-    </section>
+      <section id="award-card" class="panel card" hidden>
+        <h3>Award a badge</h3>
+        <form id="award-form" class="inline">
+          <select id="award-code" aria-label="Badge"></select>
+          <input id="award-reason" maxlength="200" placeholder="Why they earned it" aria-label="Reason">
+          <button type="submit">Award</button>
+        </form>
+      </section>
 
-    <section id="award-card" class="card" hidden>
-      <h3>Award a badge</h3>
-      <form id="award-form" class="inline">
-        <select id="award-code" aria-label="Badge"></select>
-        <input id="award-reason" maxlength="200" placeholder="Why they earned it" aria-label="Reason">
-        <button type="submit">Award</button>
-      </form>
-    </section>
+      <section id="log-card" class="panel card private" hidden>
+        <h3>XP history</h3>
+        <ul id="log-list" class="rows"></ul>
+      </section>
 
-    <section id="log-card" class="card private" hidden>
-      <h3>XP history</h3>
-      <ul id="log-list" class="rows"></ul>
-    </section>
-
-    <details id="how" class="card how" hidden>
-      <summary>How XP works</summary>
-      <ul id="how-list"></ul>
-    </details>
+      <details id="how" class="panel card how" hidden>
+        <summary>How XP works</summary>
+        <ul id="how-list"></ul>
+      </details>
+    </div>
   </main>
 </div>
+
+<dialog id="all" aria-labelledby="all-title">
+  <header class="panel-head"><h3 id="all-title"></h3><button type="button" id="all-close" class="ghost">Close</button></header>
+  <ul id="all-list" class="rows"></ul>
+</dialog>
 
 <script src="profile.js"></script>
 </body>

@@ -20,10 +20,10 @@
     {"level": 8, "title": "Gift of choice", "status": "proposed"}
   ],
   "badges": [
-    {"code": "finisher", "name": "The Finisher", "description": "Finished 100 tasks", "auto": true},
-    {"code": "speed_demon", "name": "Speed Demon", "description": "Finished 5 tasks before their due date", "auto": true},
+    {"code": "finisher", "name": "The Finisher", "description": "Completed 100+ tasks", "auto": true},
+    {"code": "speed_demon", "name": "Speed Demon", "description": "5+ early deliveries", "auto": true},
     {"code": "team_player", "name": "Team Player", "description": "Helped teammates get unstuck", "auto": false},
-    {"code": "no_loose_ends", "name": "No Loose Ends", "description": "30 days with nothing overdue", "auto": true},
-    {"code": "the_clutch", "name": "The Clutch", "description": "Saved a project before its deadline", "auto": false}
+    {"code": "no_loose_ends", "name": "No Loose Ends", "description": "Zero overdue for 30 days", "auto": true},
+    {"code": "the_clutch", "name": "The Clutch", "description": "Saved a project before deadline", "auto": false}
   ]
 }

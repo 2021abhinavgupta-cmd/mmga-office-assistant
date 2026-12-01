@@ -81,7 +81,7 @@
     document.title = (own ? "My Profile" : p.name) + " | Lumina";
     $("page-title").textContent = own ? "My Profile" : p.name;
     $("name").textContent = p.name;
-    $("role").textContent = p.role;
+    $("role").textContent = [p.role, initials(p.name)].filter(Boolean).join("  \u00b7  ");
     $("online").hidden = !p.online;
     $("quote").textContent = p.quote ? "“" + p.quote + "”" : "";
     $("quote-edit").hidden = !own;
@@ -97,7 +97,8 @@
       photo.src = p.photo;
     }
 
-    $("level").textContent = "Level " + p.level.level + " " + p.level.name;
+    $("level-number").textContent = "LVL " + p.level.level;
+    $("level-name").textContent = p.level.name;
     $("xp").hidden = p.view === "public";
     if (p.view !== "public") {
       const lv = p.level;
@@ -108,43 +109,54 @@
     }
   }
 
+  function icon(name) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    const use = document.createElementNS(ns, "use");
+    use.setAttribute("href", "#i-" + name);
+    svg.append(use);
+    return svg;
+  }
+
   function renderStats(s, rank) {
     const cells = [
-      [num(s.missions), "Missions completed"],
-      [s.on_time_pct === null ? "-" : s.on_time_pct + "%", "On-time delivery"],
-      [num(s.streak), "Day streak"],
-      [rank ? "#" + rank : "-", "Team rank this month"],
+      ["target", num(s.missions), "Missions Completed"],
+      ["bolt", s.on_time_pct === null ? "-" : s.on_time_pct + "%", "On-Time Delivery"],
+      ["flame", num(s.streak), "Day Streak"],
+      ["people", rank ? "#" + rank : "-", "Team Rank (This Month)"],
     ];
-    $("stats").replaceChildren(...cells.map(([value, label]) => {
+    $("stats").replaceChildren(...cells.map(([name, value, label]) => {
       const box = el("div", "stat");
-      box.append(el("b", null, value), el("span", null, label));
+      const words = el("div");
+      words.append(el("b", null, value), el("span", null, label));
+      box.append(icon(name), words);
       return box;
     }));
 
     const m = s.month;
     $("ring").style.background = "conic-gradient(var(--orange) " + m.pct + "%, #cdbfa4 0)";
     $("ring-pct").textContent = m.pct + "%";
-    $("ring-text").textContent = m.done + "/" + m.total + " missions";
+    $("ring-text").textContent = m.done + " / " + m.total + " Missions";
     $("ring-legend").replaceChildren(...[
-      ["Completed " + m.done, "var(--orange)"],
-      ["In progress " + m.in_progress, "var(--purple)"],
-      ["Pending " + m.pending, "#8d8271"],
-    ].map(([text, colour]) => {
-      const li = el("li", null, text);
-      li.style.setProperty("--c", colour);
+      ["Completed", m.done, "done"], ["In Progress", m.in_progress, ""], ["Pending", m.pending, ""],
+    ].map(([label, value, cls]) => {
+      const li = el("li", cls);
+      li.append(el("span", null, label), el("b", null, value));
       return li;
     }));
   }
+
+  const badgeStatus = (b, earned) =>
+    earned ? "Earned" : b.auto ? b.current + " of " + b.target : "Awarded by founders";
 
   function renderBadges(p) {
     const list = p.badges.map((b) => {
       const earned = p.view === "public" || b.earned;
       const card = el("div", "badge" + (earned ? "" : " locked"));
-      card.append(art(el("div", "art"), "badge-" + b.code + ".png"),
-        el("strong", null, b.name), el("p", null, b.description));
-      let status = earned ? "Earned" : b.auto ? b.current + " of " + b.target : "Awarded by founders";
-      card.append(el("em", null, status));
-      if (b.reason) card.append(el("p", null, b.reason));
+      const picture = art(el("div", "art"), "badge-" + b.code + ".png");
+      if (!earned) picture.append(el("em", null, badgeStatus(b, earned)));
+      card.title = badgeStatus(b, earned);
+      card.append(picture, el("strong", null, b.name), el("p", null, b.description));
       return card;
     });
     $("badges").replaceChildren(...(list.length ? list : [el("p", "small", "No badges yet.")]));
@@ -155,30 +167,67 @@
     approved: "Approved", declined: "Declined",
   };
 
+  const toGo = (p, r) => {
+    const need = p.levels.find((l) => l.level === r.level);
+    return need ? Math.max(0, need.xp - p.level.xp) : 0;
+  };
+
   function renderRewards(p) {
     const next = p.rewards.find((r) => r.state !== "approved" && r.state !== "declined");
     const box = $("next-reward");
     box.replaceChildren();
-    const words = el("div");
+    const words = el("div", "ticket-words");
     if (next) {
-      const need = p.levels.find((l) => l.level === next.level);
-      const left = need ? Math.max(0, need.xp - p.level.xp) : 0;
-      words.append(el("span", "tag", "Next reward"), el("b", null, next.title),
-        el("p", "small", "Level " + next.level + (left ? ", " + num(left) + " XP to go" : ", level reached")));
-      if (next.state === "proposed") {
-        words.append(el("p", "small", "Proposed only. Not promised until the founders confirm it."));
-      }
-      box.append(art(el("div", "art"), "reward-" + next.level + ".png"), words);
+      const left = toGo(p, next);
+      words.append(el("span", "tag", "Next Reward"), el("b", null, next.title),
+        el("p", null, "At level " + next.level + (left ? ", " + num(left) + " XP to go" : ", reached")),
+        el("p", "state", next.state === "proposed" ? "Proposed, not promised yet" : STATE_TEXT[next.state]));
+      const lock = el("span", "lock");
+      lock.append(icon("lock"));
+      box.append(art(el("div", "art"), "reward-" + next.level + ".png"), words, lock);
     } else {
       words.append(el("b", null, "All rewards decided"));
       box.append(words);
     }
     $("track").replaceChildren(...p.rewards.map((r) => {
-      const li = el("li", "step " + r.state + (next && r.level === next.level ? " next-up" : ""));
-      li.append(art(el("div", "art"), "reward-" + r.level + ".png"),
-        el("div", null, "Level " + r.level + ": " + r.title), el("span", "tag", STATE_TEXT[r.state]));
+      const current = next && r.level === next.level;
+      const li = el("li", "step " + r.state + (current ? " current" : ""));
+      const node = el("span", "node");
+      if (r.state === "approved") node.append(icon("check"));
+      else if (!current) node.append(icon("lock"));
+      li.title = STATE_TEXT[r.state];
+      li.append(node, el("b", null, "LVL " + r.level), el("span", null, r.title));
       return li;
     }));
+  }
+
+  // "View All": the full list with the detail the compact cards leave out.
+  function showAll(kind) {
+    if (!profile) return;
+    let rows = [];
+    if (kind === "badges") {
+      rows = profile.badges.map((b) => {
+        const earned = profile.view === "public" || b.earned;
+        return [b.name, [b.description, badgeStatus(b, earned), b.reason].filter(Boolean).join(". ")];
+      });
+    } else if (profile.rewards) {
+      rows = profile.rewards.map((r) => {
+        const left = toGo(profile, r);
+        return ["Level " + r.level + ": " + r.title,
+          STATE_TEXT[r.state] + (left ? ", " + num(left) + " XP to go" : ", level reached")];
+      });
+      rows.push(["How rewards work", "Founders approve each one. Proposed rewards are not promised."]);
+    }
+    if (!rows.length) rows = [["Nothing to show yet", "Rewards are shown on your own profile."]];
+    $("all-title").textContent = kind === "badges" ? "Achievements" : "Rewards & Unlocks";
+    $("all-list").replaceChildren(...rows.map(([title, detail]) => {
+      const li = el("li");
+      const text = el("div");
+      text.append(el("div", null, title), el("div", "small", detail));
+      li.append(text);
+      return li;
+    }));
+    $("all").showModal();
   }
 
   function renderLog(p) {
@@ -267,6 +316,20 @@
     return eligible.length;
   }
 
+  function renderViewer(me) {
+    let stored = {};
+    try { stored = JSON.parse(localStorage.getItem("agency_portal_user") || "{}"); } catch (e) { /* none */ }
+    $("avatar-initials").textContent = initials(stored.user_name || me.name || "");
+    const picture = $("avatar-photo");
+    if (me.photo) {
+      picture.onload = () => { picture.hidden = false; };
+      picture.src = me.photo;
+    }
+    const open = me.stats ? me.stats.month.in_progress + me.stats.month.pending : 0;
+    $("mission-count").textContent = open;
+    $("mission-count").hidden = !open;
+  }
+
   async function load() {
     const p = await api("/api/profile" + (target ? "?u=" + encodeURIComponent(target) : ""));
     profile = p;
@@ -283,6 +346,8 @@
       renderHow(p);
     }
     renderAward(p);
+    if (mine) renderViewer(p);
+    else api("/api/profile").then(renderViewer).catch(() => {});
 
     const waiting = await loadConfirmations();
     const decisions = p.viewer_is_approver ? await loadApprovals() : 0;
@@ -356,9 +421,28 @@
     $("search-results").hidden = !found.length;
   }
   $("search").addEventListener("input", showMatches);
-  document.addEventListener("click", (ev) => {
-    if (!ev.target.closest(".search")) $("search-results").hidden = true;
-  });
+  function popover(toggle, box, onOpen) {
+    const set = (open) => {
+      $(box).hidden = !open;
+      $(toggle).setAttribute("aria-expanded", String(open));
+    };
+    $(toggle).addEventListener("click", () => {
+      const open = $(box).hidden;
+      set(open);
+      if (open && onOpen) onOpen();
+    });
+    document.addEventListener("click", (ev) => {
+      if (!$(box).contains(ev.target) && !$(toggle).contains(ev.target)) set(false);
+    });
+    document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") set(false); });
+  }
+  popover("search-toggle", "search-box", () => $("search").focus());
+  popover("menu-toggle", "menu");
+  $("logout").addEventListener("click", () => { if (window.authLogout) window.authLogout(); });
+  document.querySelectorAll("[data-open]").forEach((b) =>
+    b.addEventListener("click", () => showAll(b.dataset.open)));
+  $("nav-rewards").addEventListener("click", (ev) => { ev.preventDefault(); showAll("rewards"); });
+  $("all-close").addEventListener("click", () => $("all").close());
 
   art(document.querySelector(".banner"), "banner.jpg");
   art(document.querySelector(".side-art"), "mountain.png");
