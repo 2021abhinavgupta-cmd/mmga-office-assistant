@@ -169,5 +169,17 @@
       "Finish by scoring your site the way the Awwwards jury does, and see the team Hall of Fame"
     ],
     "how": "Open Dashboard, then For You > SOP Arcade. Type your project name and click Start quest."
+  },
+  {
+    "id": "2026-12-01-new-leave-rules-and-attendance-reminders",
+    "date": "2026-12-01",
+    "title": "New leave rules and attendance reminders",
+    "bullets": [
+      "Your 15 days of leave now run from your joining date to the next anniversary. No dates on file means January to December.",
+      "Overtime counts toward a leave day only for 3 months after you work it. Every 24 hours still makes 1 day.",
+      "No login, a half day (under 5 hours) or no check-out? You get a reminder the next working day, on WhatsApp and in Lumina.",
+      "If a reminder looks wrong or there was a reason, contact Noorish. Check out when you finish so your hours are counted."
+    ],
+    "how": "Open Calendar to see your leave year, balance and overtime hours. Tap Got it on a reminder card to close it."
   }
 ]

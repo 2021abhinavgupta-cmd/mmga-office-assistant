@@ -83,6 +83,10 @@ document.documentElement.style.visibility = 'hidden';
       const md = document.createElement("script");
       md.src = "mood.js";
       document.head.appendChild(md);
+      // Next-day reminder for no login / half day / no check-out, bottom-left.
+      const an = document.createElement("script");
+      an.src = "attendance-notice.js";
+      document.head.appendChild(an);
     }
 
     // Presence heartbeat: immediate + every 60s. Real checkout is inferred

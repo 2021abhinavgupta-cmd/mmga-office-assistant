@@ -386,6 +386,18 @@ def _run_pa_brief():
         logger.exception("pa_brief failed")
 
 
+def _run_attendance_notices():
+    """Next working morning: remind anyone with no login, a half day or no check-out
+    (attendance_notice.py; it checks the IST window and sends once per person per day)."""
+    try:
+        import attendance_notice
+        result = attendance_notice.run_daily()
+        if result.get("noticed"):
+            logger.info("attendance notices: %s", result)
+    except Exception:
+        logger.exception("attendance notices failed")
+
+
 def _run_nightly_group_summary():
     """22:30 IST every day: the day's group summary to Vidit and Kshitij (group_digest.run_nightly)."""
     try:
@@ -579,6 +591,8 @@ def init_scheduler(app):
                           id="pa_brief", replace_existing=True)
         scheduler.add_job(_run_nightly_group_summary, "interval", minutes=10,
                           id="nightly_group_summary", replace_existing=True)
+        scheduler.add_job(_run_attendance_notices, "interval", minutes=10,
+                          id="attendance_notices", replace_existing=True)
         # Data retention -- prunes old rows from tables that have no other
         # cleanup (usage_logs, wa_action_log, wa_call_outbox). Daily is
         # plenty; this isn't reacting to anything time-sensitive.
