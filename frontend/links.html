@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Links | Lumina</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="auth.js"></script>
+  <style>
+    :root { --bg:#0a0a0f; --surface:#12121a; --surface2:#1a1a26; --border:rgba(255,255,255,0.08); --text:#e8e8f0; --muted:#8a8aa8; --accent:#ff8a1f; --radius:14px; }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+    .container { max-width:900px; margin:0 auto; padding:32px 24px; }
+    .top { display:flex; justify-content:space-between; gap:16px; margin-bottom:28px; flex-wrap:wrap; }
+    .btn { background:transparent; color:var(--text); border:1px solid var(--border); padding:8px 18px; border-radius:100px; font:500 .85rem 'Inter',sans-serif; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; }
+    .btn:hover { background:rgba(255,255,255,.06); border-color:rgba(255,255,255,.2); }
+    .btn.primary { background:var(--accent); color:#1a1000; border-color:var(--accent); font-weight:700; }
+    h1 { font-size:2.1rem; color:#fff; margin-bottom:6px; }
+    .sub { color:var(--muted); }
+    .sec { margin:28px 0 10px; font-size:.78rem; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); font-weight:700; }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px 18px; margin-bottom:12px; }
+    .card b { display:block; color:#fff; font-size:1rem; margin-bottom:3px; }
+    .card p { color:var(--muted); font-size:.85rem; margin-bottom:12px; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; }
+    .row input { flex:1; min-width:220px; background:var(--surface2); color:#fff; border:1px solid var(--border); border-radius:10px; padding:10px 14px; font:500 .9rem 'Inter',sans-serif; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="top">
+    <a class="btn" href="dashboard.html">Back to Dashboard</a>
+    <button class="btn" onclick="window.authLogout?.()">Sign Out</button>
+  </div>
+
+  <h1>Links</h1>
+  <p class="sub">Every link you might need to send someone, in one place. Press Copy and paste it into WhatsApp or email.</p>
+
+  <div class="sec">For candidates</div>
+  <div id="candidates"></div>
+  <div class="sec">For clients</div>
+  <div id="forms"></div>
+  <div id="clients"></div>
+  <div class="sec">For the team</div>
+  <div id="team"></div>
+</div>
+
+<script>
+  const API = (location.protocol === 'file:' || !location.hostname) ? 'http://localhost:5000'
+    : (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'http://localhost:5000' : location.origin;
+  const BASE = location.protocol === 'file:' ? 'https://lumina.mmga.agency' : location.origin;
+
+  // manage: optional [label, page] shown next to the link for the matching staff page.
+  const LINKS = {
+    candidates: [
+      { title: 'Content writing test', note: 'Timed test for content writer applicants. Each browser can take it once.', path: '/mmga-proof', manage: ['Results', 'content-test-results.html'] }
+    ],
+    clients: [
+      { title: 'Client portal and content calendar', note: 'The client signs in with their own username and password to see tasks and the calendar.', path: '/client-login.html', manage: ['Client Portal', 'client-portal.html'] }
+    ],
+    team: [
+      { title: 'Lumina sign in', note: 'Staff login with name and PIN.', path: '/login.html' },
+      { title: 'One tap check in', note: 'Marks attendance for whoever is signed in on that device.', path: '/checkin.html', noOpen: true },
+      { title: 'One tap check out', note: 'Ends the working day for whoever is signed in on that device.', path: '/checkin.html?a=out', noOpen: true }
+    ]
+  };
+
+  function card(link) {
+    const url = BASE + link.path;
+    const el = document.createElement('div');
+    el.className = 'card';
+    el.innerHTML = '<b></b><p></p><div class="row"><input readonly><button class="btn primary">Copy</button><a class="btn" target="_blank" rel="noopener">Open</a></div>';
+    el.querySelector('b').textContent = link.title;
+    el.querySelector('p').textContent = link.note;
+    const input = el.querySelector('input'), copy = el.querySelector('button'), open = el.querySelector('a');
+    input.value = url;
+    input.setAttribute('aria-label', link.title + ' link');
+    open.href = url;
+    if (link.noOpen) open.remove(); // opening it would check the viewer in or out
+    copy.onclick = () => {
+      const done = () => { copy.textContent = 'Copied'; setTimeout(() => copy.textContent = 'Copy', 1800); };
+      const fallback = () => { input.select(); document.execCommand('copy'); done(); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, fallback);
+      else fallback();
+    };
+    if (link.manage) {
+      const m = document.createElement('a');
+      m.className = 'btn';
+      m.textContent = link.manage[0];
+      m.href = link.manage[1];
+      el.querySelector('.row').appendChild(m);
+    }
+    return el;
+  }
+
+  function render(id, links) {
+    const box = document.getElementById(id);
+    box.replaceChildren(...links.map(card));
+  }
+
+  function formCard(formId) {
+    const name = formId === 'discovery_global' ? 'Client discovery form'
+      : 'Client form: ' + formId.replace(/[_-]+/g, ' ');
+    return { title: name, note: 'Public questionnaire. The client needs no login.', path: '/discovery-form.html?form_id=' + encodeURIComponent(formId), manage: ['Answers', 'client-forms-db.html'] };
+  }
+
+  // The default form is shown at once; any other saved forms are added when the list loads.
+  async function loadForms() {
+    render('forms', [formCard('discovery_global')]);
+    try {
+      const r = await fetch(`${API}/api/form-templates`, { credentials: 'same-origin' });
+      const d = await r.json();
+      const ids = (d.templates || []).filter(id => id !== 'discovery_global');
+      render('forms', ['discovery_global', ...ids].map(formCard));
+    } catch (e) { console.warn('Could not load the form list', e); }
+  }
+
+  Object.keys(LINKS).forEach(id => render(id, LINKS[id]));
+  loadForms();
+</script>
+</body>
+</html>

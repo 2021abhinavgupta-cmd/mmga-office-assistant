@@ -181,5 +181,17 @@
       "If a reminder looks wrong or there was a reason, contact Noorish. Check out when you finish so your hours are counted."
     ],
     "how": "Open Calendar to see your leave year, balance and overtime hours. Tap Got it on a reminder card to close it."
+  },
+  {
+    "id": "2026-12-04-all-your-links-in-one-page",
+    "date": "2026-12-04",
+    "title": "All your links in one page",
+    "bullets": [
+      "Content writing test link for candidates",
+      "Client discovery form and client portal calendar links for clients",
+      "Team sign in, check in and check out links",
+      "One Copy button for each link"
+    ],
+    "how": "On the dashboard open Client, then All Links, and press Copy."
   }
 ]
