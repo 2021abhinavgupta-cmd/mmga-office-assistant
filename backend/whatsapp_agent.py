@@ -3452,7 +3452,10 @@ def _run_tool(name: str, tool_input: dict, identity: dict,
                     _attendance_checkin(identity["id"])
                     return "Checked you in for today."
                 if action.startswith("out") or action in ("leave", "leaving", "done", "bye"):
-                    from routes.attendance import _attendance_checkout
+                    from routes.attendance import _attendance_checkout, missing_blockers, blockers_message
+                    _missing = missing_blockers(identity["id"])
+                    if _missing:
+                        return "Not checked out. " + blockers_message(_missing) + ". Tell me the blocker for each (or 'no blocker: <reason>') and I'll add it."
                     _attendance_checkout(identity["id"])
                     return "Checked you out. See you tomorrow."
             except Exception:

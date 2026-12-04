@@ -31,6 +31,13 @@ async function go() {
       method: 'POST', credentials: 'include', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify(Object.assign({user_id: u.user_id}, loc || {}))
     });
+    if (r.status === 409) {
+      const d = await r.json().catch(() => ({}));
+      t.textContent = 'Add blockers first'; t.className = 'err';
+      m.textContent = (d.error || 'Add a blocker to every unfinished task before checking out.') + ' Open Daily Standup, fill the blocker box on each task, then try again.';
+      b.textContent = 'Open Daily Standup'; b.style.display = 'block'; b.onclick = () => { location.href = 'standup.html'; };
+      return;
+    }
     if (!r.ok) throw new Error('HTTP ' + r.status);
     t.textContent = (out ? 'Checked out, ' : 'Checked in, ') + (u.name || '');
     t.className = 'ok';

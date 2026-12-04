@@ -147,12 +147,19 @@ window.authLogout = async function () {
   const user = JSON.parse(localStorage.getItem("agency_portal_user") || "{}");
   if (user.user_id) {
     const loc = await getAttendanceLocation().catch(() => null);
-    await fetch(`${authApi}/api/attendance/checkout`, {
+    const cr = await fetch(`${authApi}/api/attendance/checkout`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ user_id: user.user_id, ...(loc || {}) }),
       keepalive: true,
-    }).catch(() => {});
+    }).catch(() => null);
+    if (cr && cr.status === 409) {
+      // Unfinished tasks have no blocker: stay signed in and send them to fix it.
+      const cd = await cr.json().catch(() => ({}));
+      alert(cd.error || "Add a blocker to every unfinished task before signing out.");
+      window.location.href = "standup.html";
+      return;
+    }
   }
     await fetch(`${authApi}/api/auth/logout`, {
       method: "POST",

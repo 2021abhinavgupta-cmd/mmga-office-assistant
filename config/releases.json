@@ -193,5 +193,16 @@
       "One Copy button for each link"
     ],
     "how": "On the dashboard open Client, then All Links, and press Copy."
+  },
+  {
+    "id": "2026-12-04-blockers-needed-before-check-out",
+    "date": "2026-12-04",
+    "title": "Blockers needed before check out",
+    "bullets": [
+      "You can't check out or sign out until every unfinished task today has a blocker",
+      "Done tasks and tasks awaiting approval are not affected",
+      "Applies to the dashboard button, the check-out link, sign out and WhatsApp"
+    ],
+    "how": "Open Daily Standup, type the reason in the blocker box on each unfinished task, then check out."
   }
 ]

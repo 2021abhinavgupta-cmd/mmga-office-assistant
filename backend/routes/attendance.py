@@ -319,12 +319,40 @@ def attendance_checkin():
     })
 
 
+def missing_blockers(user_id: str):
+    """Today's unfinished standup tasks that have no blocker written on them.
+    A person may not check out until every such task has a blocker (owner rule
+    2026-12-04). Done / awaiting-approval / deleted / delegated tasks are exempt.
+    Fails open (returns []) on any DB error so a glitch never traps someone."""
+    try:
+        conn = _attendance_conn()
+        rows = conn.execute(
+            "SELECT id, title, blocker FROM standup_tasks WHERE user_id=? AND date=? "
+            "AND status NOT IN ('done','completed','complete','need_for_approval','deleted','delegated')",
+            (user_id, today_ist()),
+        ).fetchall()
+        conn.close()
+    except Exception:
+        logger.exception("missing_blockers failed")
+        return []
+    return [{"id": r[0], "title": r[1]} for r in rows if not str(r[2] or "").strip()]
+
+
+def blockers_message(missing):
+    names = "; ".join(str(m["title"])[:60] for m in missing[:5])
+    more = f" (+{len(missing) - 5} more)" if len(missing) > 5 else ""
+    return f"Add a blocker to every unfinished task before checking out: {names}{more}"
+
+
 @attendance_bp.route("/api/attendance/checkout", methods=["POST"])
 def attendance_checkout():
     body = _attendance_payload()
     user_id = str(body.get("user_id", "")).strip()
     if not user_id:
         return jsonify({"error": "user_id required"}), 400
+    missing = missing_blockers(user_id)
+    if missing:
+        return jsonify({"error": blockers_message(missing), "missing_blockers": missing}), 409
     lat, lng = _parse_latlng(body)
     date_ist, checkout_time = _attendance_checkout(user_id, lat, lng)
     return jsonify({
@@ -1195,6 +1223,10 @@ def employee_checkin():
     found["last_action"] = action
     found["last_seen"]   = entry["timestamp"]
 
+    if action == "out":
+        missing = missing_blockers(found.get("id", ""))
+        if missing:
+            return jsonify({"error": blockers_message(missing), "missing_blockers": missing}), 409
     _save_employees(data)
     if action == "out":
         date_ist, time_ist = _attendance_checkout(found.get("id", ""))
