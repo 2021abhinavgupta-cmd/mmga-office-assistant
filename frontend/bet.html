@@ -325,7 +325,7 @@
   <div id="restricted-msg" class="bet-card" style="display:none;">
     <h1>Access Restricted 🔒</h1>
     <p style="color:var(--muted); line-height: 1.6; margin-bottom: 30px; font-size:1.05rem;">
-      Only Abhinav, Nupur, Happy, Charulata, and Lakshmi can participate in this bet.
+      Only Abhinav, Nupur, Happy, Charulata, Lakshmi, and Swagata can participate in this bet.
     </p>
     <a href="index.html" class="back-btn">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -350,7 +350,7 @@
 
     const API = location.hostname === 'localhost' ? 'http://localhost:5000' : location.origin;
     const user = JSON.parse(localStorage.getItem("agency_portal_user"));
-    const allowed = ["emp002", "emp003", "emp006", "emp007", "emp008"];
+    const allowed = ["emp002", "emp003", "emp006", "emp007", "emp008", "emp013"];
 
     if (!user || !allowed.includes(user.user_id)) {
       window.location.replace("dashboard.html");

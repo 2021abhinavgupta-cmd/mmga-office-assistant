@@ -130,6 +130,19 @@
       "pin": "1427",
       "tone_profile": "Creative, detail-oriented, and focused on edit pacing and story.",
       "checkins": []
+    },
+    {
+      "id": "emp013",
+      "leave_year_start": "2026-12-04",
+      "name": "Swagata",
+      "role": "Social Media Intern",
+      "whatsapp": "+919082133852",
+      "department": "Social Media",
+      "status": "active",
+      "pin": "8090",
+      "joined_date": "2026-12-04",
+      "tone_profile": "Friendly, concise, and creative.",
+      "checkins": []
     }
   ]
 }
