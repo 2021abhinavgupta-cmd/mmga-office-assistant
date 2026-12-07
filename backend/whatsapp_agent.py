@@ -1021,6 +1021,48 @@ def _fast_client_week(text: str):
     return None
 
 
+_NOW_WORD = re.compile(r"\b(going|happening|status|update|updates|scheduled|lined up)\b", re.I)
+_NOW_FILLER = _CLIENT_WEEK_FILLER | set(
+    "status update updates where how how's hows today now currently right are we".split())
+_CLIENT_STATUS_WORDS = re.compile(
+    r"\b(going (?:on|in)|happening|status|updates?|pending|scheduled|progress|where are we)\b", re.I)
+_DRAFT_WORDS = re.compile(r"\b(write|draft|caption|email|mail|message|script|idea|ideas)\b", re.I)
+
+
+def _named_client(text: str):
+    """(board client name, the text without it) for the first client named, else None."""
+    rest = _unalias(text or "")
+    for name in sorted(_client_names(), key=len, reverse=True):
+        rx = re.compile(r"(?<![a-z0-9])" + re.escape(name) + r"(?![a-z0-9])", re.I)
+        if rx.search(rest):
+            return name, rx.sub(" ", rest)
+    return None
+
+
+def _fast_client_now(text: str):
+    """'whats going in <client>' with no week given. Clients in the org document
+    keep their status card; newer ones get this week's dated items."""
+    if len(text or "") > 160 or not _NOW_WORD.search(text or ""):
+        return None
+    hit = _named_client(text)
+    if not hit:
+        return None
+    name, rest = hit
+    if any(w not in _NOW_FILLER for w in re.findall(r"[a-z0-9']+", rest.lower())):
+        return None
+    import org_profile
+    if org_profile.find_project(name):
+        return "get_client_status", {"client": name}
+    return "get_client_status", {"client": name, "week": "this"}
+
+
+def _client_status_q(text: str) -> bool:
+    """A question about where a board client's work stands: the answer must come
+    from a tool, never from memory or the org document."""
+    return bool(_CLIENT_STATUS_WORDS.search(text or "") and not _DRAFT_WORDS.search(text or "")
+                and _named_client(text))
+
+
 def _fast_standup_command(text: str):
     """(tool, args) for the plain standup commands that don't need the model:
     add X to my standup, show my tasks, mark X done. None otherwise. Anything
@@ -1064,6 +1106,13 @@ def _fast_standup_command(text: str):
                 ws = re.sub(r"[^a-z0-9]", "", who.lower())
                 if ws == cs or (cs in ws and len(ws) <= len(cs) + 4):
                     return "get_client_status", {"client": known["client"]}
+    try:
+        now = _fast_client_now(text)
+    except Exception:
+        logger.debug("whatsapp_agent: fast client status failed", exc_info=True)
+        now = None
+    if now:
+        return now
     m = _ADD_STANDUP.match(text)
     if m:
         task = m.group(1).strip(" .,:;-\"'")
@@ -4834,8 +4883,13 @@ def handle_message(sender: str, text: str, *,
                 reply = ("I can't answer that reliably without looking it up. Ask for one person and "
                          "one day, e.g. \"what time did Nupur log in on Monday\", or \"who hasn't logged in\".")
                 break
+            client_q = identity["kind"] == "employee" and _client_status_q(text or "")
+            if client_q and nudged and not last_tool_text:
+                reply = ("I can't answer that without checking the board. Ask like "
+                         "\"what's going on in Welingkar this week\".")
+                break
             if (identity["kind"] == "employee" and not nudged and not last_tool_text
-                    and ((not deep and _TASK_REQUEST.search(text or "")) or att_q)):
+                    and ((not deep and _TASK_REQUEST.search(text or "")) or att_q or client_q)):
                 nudged = True
                 messages.append({"role": "assistant", "content": reply or "(no answer)"})
                 messages.append({"role": "user", "content": (
