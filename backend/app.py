@@ -189,6 +189,13 @@ def serve_mmga_proof():
     from flask import send_from_directory
     return send_from_directory(FRONTEND_DIR, "content-test.html")
 
+@app.route("/mmga-proof-review")
+@app.route("/mmga-proof-review/")
+def serve_mmga_proof_review():
+    # new version of the content test, for review only; /mmga-proof stays as candidates see it
+    from flask import send_from_directory
+    return send_from_directory(FRONTEND_DIR, "content-test-review.html")
+
 @app.route("/<path:filename>")
 def serve_frontend(filename):
     from flask import send_from_directory

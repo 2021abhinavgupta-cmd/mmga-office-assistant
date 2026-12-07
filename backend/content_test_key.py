@@ -18,6 +18,10 @@ A_KEY = {
     "A5": {"a": 3, "b": 0, "c": 3, "d": 1},
 }
 C4_PICK = {"A": 0, "B": 2}      # the reason is scored by a person, 0 or 1
+# "Your eye" A/B questions: the better image (frontend/taste/, made by scripts/make_taste_images.py).
+# Counted and shown on its own, deliberately NOT part of the score or the pass mark.
+T_KEY = {"T1": "q7m2", "T2": "b5t6", "T3": "n2w8", "T4": "z6j5", "T5": "m8v2",
+         "T7": "v6c2", "T8": "e4n7", "T9": "r2y8", "T10": "g8h2"}
 
 SCALE = "0 missing, generic or blames others. 1 fine, anyone could have written it. 2 specific and theirs. 3 specific and surprising."
 
@@ -35,6 +39,16 @@ RUBRIC = {
     "B7": '3: specific, honest, shows a direction and self awareness. 0: generic ("grow in a reputed organisation").',
     "B8": "3: names something specific MMGA made or stands for and ties it to who they are. 0: could be pasted into any agency application.",
     "B9": "3: sharp or funny, sounds like a person, readable in 3 seconds at 60 km/h. 0: bland, empty or a list of hashtags.",
+    "T1": "Pick = 1 point (automatic). Good reason: location, timings, what they sell, a clear link; no off-brand tiles.",
+    "T2": "Pick = 1 point (automatic). Good reason: says the product and price, one button, nothing competing.",
+    "T3": "Pick = 1 point (automatic). Good reason: specific, readable at a glance, makes you want the answer.",
+    "T4": "Pick = 1 point (automatic). Good reason: one offer, one deadline, readable in two seconds.",
+    "T5": "Pick = 1 point (automatic). Good reason: calm colour, space, no shouting; fits 'premium, quiet'.",
+    "T7": "Pick = 1 point (automatic). Good reason: one idea, says the service and area, readable at speed.",
+    "T8": "Pick = 1 point (automatic). Good reason: owns it, fixes it now, clear next step with a time, no blaming or jokes.",
+    "T9": "Pick = 1 point (automatic). Good reason: personal, refers to his class, one easy yes, no pressure or price dump.",
+    "T10": "Pick = 1 point (automatic). Good reason: speaks to the reader, a specific surprise, a reason to swipe.",
+    "T6": "3: two high-impact fixes with how: name/bio say grooming and the area; booking or price link instead of linktree; highlights that answer prices, services, location; grid shows before/after, reviews, offer, not only cute faces. 1: one real fix. 0: 'make it nicer'.",
     "C1": "3: three genuinely different angles, at least one you would stop scrolling for, star on the strongest. 1: rewordings of one idea. 0: corporate lines.",
     "C2": '3: a real tension or insight (e.g. "the fan you never notice until it squeaks at 2 AM") plus a line built on it. 0: feature list.',
     "C4": "Pick B = 2 points (automatic). Score the REASON 0 or 1: 1 if it names specificity, tension or truth.",
@@ -56,7 +70,17 @@ def auto_points(qid, fields):
     if qid == "C4":
         c = f.get("choice")
         return C4_PICK.get(str(c), 0) if c is not None else 0
+    if qid in T_KEY:
+        return 1 if f.get("pick") == T_KEY[qid] else 0
     return None
+
+
+def eye_score(by_id):
+    """(right picks, questions asked) on the A/B image questions; None for tests taken without them."""
+    asked = [i for i in T_KEY if i in by_id]
+    if not asked:
+        return None
+    return sum(auto_points(i, (by_id.get(i) or {}).get("fields")) for i in asked), len(asked)
 
 
 B_IDS = ["B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9"]
@@ -157,6 +181,9 @@ def score_submission(answers, meta):
         source = "estimate" if source == "estimate" else "ai+estimate"
     res = compute(scores, by_id)
     res["source"] = source
+    eye = eye_score(by_id)
+    if eye:
+        res["eye"] = f"{eye[0]} of {eye[1]}"
     return res
 
 
