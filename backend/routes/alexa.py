@@ -63,6 +63,19 @@ CARRIERS = [
     "mere", "meri", "mera", "mujhe", "kya", "kaun", "kab", "kitne", "kitna", "kaise", "kahan",
     "aaj", "kal", "batao", "bata", "abhi", "humara", "hamara", "sab",
 ]
+CARRIERS += ["tasks", "task", "clock in", "clock out", "sign in", "sign out", "status", "tell",
+             "good morning", "hello", "hey", "now", "also", "just", "okay", "and", "so"]
+try:   # team first names, so "Nupur's tasks" / "Nupur ne checkin kiya" are understood
+    import utils as _u
+    _bad = {"inactive", "disabled", "left", "removed", "archived", "former"}
+    for _e in _u._load_employees().get("employees", []):
+        if str(_e.get("status", "active")).strip().lower() in _bad:
+            continue
+        _n = re.sub(r"[^a-z]", "", str(_e.get("name", "")).split(" ")[0].lower())
+        if len(_n) >= 3 and _n not in CARRIERS:
+            CARRIERS += [_n, _n + "'s"]
+except Exception:
+    pass
 ANSWER_SAMPLES = ["for the answer", "the answer", "give me the answer", "what's the answer",
                   "is it ready", "is my answer ready", "answer please", "for my answer",
                   "what did you find", "jawab", "jawab batao"]
@@ -455,6 +468,13 @@ def _office_attendance(emp: dict, text: str) -> dict | None:
     """Handle a spoken check-in/out. Returns a response, or None if it isn't one."""
     m = _CHECK.search(text or "")
     if not m:
+        return None
+    # a QUESTION about check-ins ("what time did Nupur check in on Monday") is a
+    # lookup, never an action
+    if re.match(r"^\s*(?:what|when|who|did|does|is|are|has|have|how|which|why|where|do|was|were)\b",
+                text or "", re.I) or re.search(r"\b(?:time|timing|yesterday|monday|tuesday|wednesday|"
+                                                 r"thursday|friday|saturday|sunday|last|kiya|ne|hua|gaya)\b",
+                                                 text or "", re.I):
         return None
     direction = next((g for g in m.groups() if g), "").lower()
     low = (text or "").lower()

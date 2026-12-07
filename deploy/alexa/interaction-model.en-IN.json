@@ -1466,6 +1466,450 @@
           ]
         },
         {
+          "name": "Q_tasks",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "tasks {q}"
+          ]
+        },
+        {
+          "name": "Q_task",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "task {q}"
+          ]
+        },
+        {
+          "name": "Q_clock_in",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "clock in {q}"
+          ]
+        },
+        {
+          "name": "Q_clock_out",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "clock out {q}"
+          ]
+        },
+        {
+          "name": "Q_sign_in",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "sign in {q}"
+          ]
+        },
+        {
+          "name": "Q_sign_out",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "sign out {q}"
+          ]
+        },
+        {
+          "name": "Q_status",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "status {q}"
+          ]
+        },
+        {
+          "name": "Q_tell",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "tell {q}"
+          ]
+        },
+        {
+          "name": "Q_good_morning",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "good morning {q}"
+          ]
+        },
+        {
+          "name": "Q_hello",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "hello {q}"
+          ]
+        },
+        {
+          "name": "Q_hey",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "hey {q}"
+          ]
+        },
+        {
+          "name": "Q_now",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "now {q}"
+          ]
+        },
+        {
+          "name": "Q_also",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "also {q}"
+          ]
+        },
+        {
+          "name": "Q_just",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "just {q}"
+          ]
+        },
+        {
+          "name": "Q_okay",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "okay {q}"
+          ]
+        },
+        {
+          "name": "Q_and",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "and {q}"
+          ]
+        },
+        {
+          "name": "Q_so",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "so {q}"
+          ]
+        },
+        {
+          "name": "Q_vidit",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "vidit {q}"
+          ]
+        },
+        {
+          "name": "Q_vidit_s",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "vidit's {q}"
+          ]
+        },
+        {
+          "name": "Q_nupur",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "nupur {q}"
+          ]
+        },
+        {
+          "name": "Q_nupur_s",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "nupur's {q}"
+          ]
+        },
+        {
+          "name": "Q_abhinav",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "abhinav {q}"
+          ]
+        },
+        {
+          "name": "Q_abhinav_s",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "abhinav's {q}"
+          ]
+        },
+        {
+          "name": "Q_kshitij",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "kshitij {q}"
+          ]
+        },
+        {
+          "name": "Q_kshitij_s",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "kshitij's {q}"
+          ]
+        },
+        {
+          "name": "Q_lakshmi",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "lakshmi {q}"
+          ]
+        },
+        {
+          "name": "Q_lakshmi_s",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "lakshmi's {q}"
+          ]
+        },
+        {
+          "name": "Q_charulata",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "charulata {q}"
+          ]
+        },
+        {
+          "name": "Q_charulata_s",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "charulata's {q}"
+          ]
+        },
+        {
+          "name": "Q_happy",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "happy {q}"
+          ]
+        },
+        {
+          "name": "Q_happy_s",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "happy's {q}"
+          ]
+        },
+        {
+          "name": "Q_noorish",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "noorish {q}"
+          ]
+        },
+        {
+          "name": "Q_noorish_s",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "noorish's {q}"
+          ]
+        },
+        {
+          "name": "Q_saurav",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "saurav {q}"
+          ]
+        },
+        {
+          "name": "Q_saurav_s",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "saurav's {q}"
+          ]
+        },
+        {
+          "name": "Q_swagata",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "swagata {q}"
+          ]
+        },
+        {
+          "name": "Q_swagata_s",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "swagata's {q}"
+          ]
+        },
+        {
           "name": "AMAZON.CancelIntent",
           "samples": []
         },
