@@ -251,6 +251,83 @@ def _ask(emp: dict, text: str, deadline: float) -> dict:
     return _resp(speech, reprompt="Anything else?", card=reply)
 
 
+def _voice_brief(text: str) -> str:
+    """Turn the written morning dashboard into sentences that sound natural
+    when read aloud (no emoji/'0 urgent.' fragments, zero counts dropped)."""
+    out = []
+    for block in re.split(r"\n\s*\n", str(text or "").strip()):
+        lines = [l.rstrip() for l in block.splitlines() if l.strip()]
+        if not lines:
+            continue
+        head = lines[0].strip()
+        body = [l.strip() for l in lines[1:]]
+        items = [re.sub(r"[\[\]]", "", re.sub(r"^-\s+", "", b)).rstrip(". ") for b in body if b.startswith("- ")]
+        more = [b for b in items if b.startswith("...and ")]
+        items = [b for b in items if not b.startswith("...and ")]
+        extra = f" And {more[0][7:]}." if more else ""
+        low = head.lower()
+        if low.startswith("good morning"):
+            for l in lines[1:]:
+                if l.lower().startswith("today:"):
+                    out.append("Today is " + l.split(":", 1)[1].strip().lower() + ".")
+            continue
+        if low.startswith(("today's priorities", "your clients today")):
+            nums = {k: 0 for k in ("urgent", "at risk", "on track")}
+            for l in body:
+                m = re.search(r"(\d+)\s+(urgent|at risk|on track)", l)
+                if m:
+                    nums[m.group(2)] = int(m.group(1))
+            parts = [f"{v} {k}" for k, v in nums.items() if v]
+            out.append(("Your clients: " + ", ".join(parts) + ".") if parts else "No client issues today.")
+            for l in body:
+                if l.lower().startswith("urgent:"):
+                    out.append("Urgent ones: " + l.split(":", 1)[1].strip() + ".")
+        elif low.startswith("your meetings"):
+            ms = [b for b in body if b and b.lower() != "none today"]
+            out.append(("Meetings today: " + ", ".join(ms) + ".") if ms else "No meetings today.")
+        elif low.startswith("your decisions"):
+            first_l = body[0] if body else ""
+            if re.search(r"\d", first_l):
+                out.append(first_l.replace("waiting", "waiting for your decision") + ".")
+                if items:
+                    out.append("; ".join(items[:3]) + "." + extra)
+            else:
+                out.append("No decisions waiting.")
+        elif low.startswith("today's client deadlines"):
+            n = int(re.sub(r"\D", "", body[0]) or 0) if body else 0
+            out.append((f"{n} client deadline{'s' if n != 1 else ''} today: " + ", ".join(items) + "." + extra)
+                       if n else "No client deadlines today.")
+        elif low.startswith("blocked"):
+            n = int(re.sub(r"\D", "", body[0]) or 0) if body else len(items)
+            out.append((f"{n} blocked: " + "; ".join(items) + "." + extra) if n else "Nothing is blocked.")
+        elif low.startswith("your standup"):
+            todo = re.search(r"(\d+)\s+to do,\s*(\d+)\s+done", " ".join(body))
+            if todo:
+                out.append(f"Your standup: {todo.group(1)} to do, {todo.group(2)} done.")
+            urg = _after(lines, "urgent:")
+            if urg:
+                out.append("Urgent: " + "; ".join(urg[:3]) + (f", and {len(urg) - 3} more" if len(urg) > 3 else "") + ".")
+        elif low.startswith("on leave"):
+            out.append("On leave today: " + ", ".join(body) + ".")
+    return " ".join(out)
+
+
+def _after(lines: list, marker: str) -> list:
+    """Items ('- x') listed under a line equal to `marker` (until the next marker line)."""
+    got, on = [], False
+    for l in lines:
+        s = l.strip()
+        if s.lower() == marker:
+            on = True
+            continue
+        if on:
+            if s.startswith("- "):
+                got.append(re.sub(r"\s*\(\d+ days?\)$", "", s[2:]))
+            else:
+                break
+    return got
+
+
 def _launch_brief(emp: dict, first: str) -> dict | None:
     """First 'open Lumina' of the day on a weekday: read the person's morning
     dashboard (built in code, no model, so it is instant). The session stays
@@ -275,11 +352,11 @@ def _launch_brief(emp: dict, first: str) -> dict | None:
         text = morning_dash.build(emp)
         if not text:
             return None
-        speech, short = to_speech(text)
+        speech, short = to_speech(_voice_brief(text) or text)
         if short:
             _send_whatsapp(emp, text)
             speech += " The full dashboard is on your WhatsApp."
-        return _resp(f"Good day {first}. " + speech + " What next?",
+        return _resp(f"Good morning {first}. " + speech + " What next?",
                      reprompt="Ask me anything, or say stop.", card=text)
     except Exception:
         logger.exception("alexa: launch brief failed")
