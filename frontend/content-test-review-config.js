@@ -62,3 +62,6 @@ window.CONTENT_TEST = {
     { id: 'C10', sec: 'C', t: 120, prompt: "In the next 5 months, where can you take MMGA's Instagram following? Give us a number and the 3 moves that get us there.", fields: [{ k: 'num', label: 'Followers by month 5', max: 60, placeholder: 'e.g. from 8K to 25K' }, { k: 'm1', label: 'Move 01', max: 160 }, { k: 'm2', label: 'Move 02', max: 160 }, { k: 'm3', label: 'Move 03', max: 160 }] }
   ]
 };
+
+// review link shows only the image questions (drop this line when making the new version live)
+window.CONTENT_TEST.questions = window.CONTENT_TEST.questions.filter(q => q.sec === 'T');

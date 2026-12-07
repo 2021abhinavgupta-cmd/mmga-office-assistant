@@ -29,7 +29,7 @@ RESUME_MAX_BYTES = 5 * 1024 * 1024
 _RESUME_TYPES = {".pdf": (b"%PDF",), ".docx": (b"PK\x03\x04",), ".doc": (b"\xd0\xcf\x11\xe0",)}
 _RESUME_ID = re.compile(r"^[0-9a-f]{32}\.(pdf|docx|doc)$")
 CHUNK = 3400
-# the boss's review copy (/mmga-proof-review): scored on screen, never stored or emailed
+# the boss's review copy (/mmga-proof-review): image questions only, never stored or emailed
 REVIEW_FORM_ID = "content_writing_test_review"
 _STATUS_LABEL = {
     "answered": "answered",
@@ -349,15 +349,7 @@ def check_content_test_email():
     return jsonify({"taken": bool(row)})
 
 
-def _not_review_request():
-    try:
-        return json.loads(request.get_data(cache=True) or b"{}").get("form_id") != REVIEW_FORM_ID
-    except Exception:
-        return True
-
-
 @content_test_bp.route("/api/content-test", methods=["POST"])
-@limiter.limit("10 per hour", exempt_when=_not_review_request)
 def submit_content_test():
     try:
         raw = request.get_data(cache=True) or b""
@@ -382,13 +374,9 @@ def submit_content_test():
         if not resume_id and not portfolio:
             return jsonify({"success": False, "error": "Add your resume or a portfolio link"}), 400
         if form_id == REVIEW_FORM_ID:
-            out = {"success": True}
-            if not partial:
-                try:
-                    out["result"] = _candidate_view(_score_and_save(None, answers, meta), answers, meta)
-                except Exception:
-                    logger.exception("content_test: review scoring failed")
-            return jsonify(out)
+            import content_test_key as key
+            eye = key.eye_score({q.get("id"): q for q in meta.get("questions") or []})
+            return jsonify({"success": True, "eye": "{} of {}".format(*eye) if eye else ""})
         _ensure()
         conn = get_connection()
         try:
