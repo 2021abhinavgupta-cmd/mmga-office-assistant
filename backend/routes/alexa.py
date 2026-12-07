@@ -93,6 +93,42 @@ def _slug(phrase: str) -> str:
 
 _INTENT_PREFIX = {_slug(c): c for c in CARRIERS}
 
+# Alexa often mishears Indian names ("Saurav" -> "sorrow"). Map common mishearings, then fall back
+# to a close spelling match against the team's first names.
+_HEARD_AS = {"sorrow": "saurav", "sourabh": "saurav", "sourav": "saurav", "saurabh": "saurav",
+             "sarav": "saurav", "soru": "saurav", "laxmi": "lakshmi", "lucky": "lakshmi",
+             "charu": "charulata", "nurish": "noorish", "nuris": "noorish", "shitij": "kshitij",
+             "kshitiz": "kshitij", "swagat": "swagata", "sagata": "swagata", "nupoor": "nupur"}
+
+
+def _team_firsts() -> list:
+    try:
+        import utils as _u
+        bad = {"inactive", "disabled", "left", "removed", "archived", "former"}
+        return [re.sub(r"[^a-z]", "", str(e.get("name", "")).split(" ")[0].lower())
+                for e in _u._load_employees().get("employees", [])
+                if str(e.get("status", "active")).strip().lower() not in bad]
+    except Exception:
+        return []
+
+
+def _fix_names(text: str) -> str:
+    import difflib
+    names = [n for n in _team_firsts() if len(n) >= 4]
+
+    def fix(m):
+        w = m.group(0)
+        base, suf = (w[:-2], "'s") if w.lower().endswith("'s") else (w, "")
+        lw = base.lower()
+        if lw in names or len(lw) < 4:
+            return w
+        hit = _HEARD_AS.get(lw)
+        if not hit:
+            c = difflib.get_close_matches(lw, names, n=1, cutoff=0.78)
+            hit = c[0] if c else None
+        return (hit.capitalize() + suf) if hit else w
+    return re.sub(r"[A-Za-z]+(?:'s)?", fix, text)
+
 
 def interaction_model() -> dict:
     intents = [{"name": "LinkIntent", "slots": [{"name": "code", "type": "AMAZON.NUMBER"}],
@@ -745,7 +781,7 @@ def _alexa_inner():
         return jsonify(_ask(emp, "no", deadline))
     if intent in _INTENT_PREFIX:
         heard = (slots.get("q") or {}).get("value", "").strip()
-        text = f"{_INTENT_PREFIX[intent]} {heard}".strip()
+        text = _fix_names(f"{_INTENT_PREFIX[intent]} {heard}".strip())
         if _ANSWER_Q.search(text) and alexa_link.get_pending(emp["id"]):
             return jsonify(_collect(emp))
         reg = _office_register(emp, text, device_id)
