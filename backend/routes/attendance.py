@@ -344,6 +344,54 @@ def blockers_message(missing):
     return f"Add a blocker to every unfinished task before checking out: {names}{more}"
 
 
+CHECKOUT_REPORT_TO = "emp001"   # Vidit gets everyone's end-of-day tasks + blockers
+
+
+def notify_checkout(user_id: str) -> None:
+    """DM Vidit the person's tasks and blockers when they really check out
+    (button, WhatsApp 'out', Alexa). Once per person per day; never raises."""
+    try:
+        if not user_id or user_id == CHECKOUT_REPORT_TO:
+            return
+        import wa_outbox
+        d = today_ist()
+        conn = _attendance_conn()
+        try:
+            key = f"checkout_report_{d}_{user_id}"
+            claimed = conn.execute(
+                "INSERT OR IGNORE INTO app_settings (key, value) VALUES (?, '1')", (key,)
+            ).rowcount
+            conn.commit()
+            if not claimed:
+                return
+            rows = conn.execute(
+                "SELECT title, status, COALESCE(blocker,'') FROM standup_tasks "
+                "WHERE user_id=? AND date=? AND status NOT IN ('deleted','delegated') ORDER BY id",
+                (user_id, d)).fetchall()
+            out = conn.execute("SELECT checkout_time FROM daily_attendance WHERE user_id=? AND date=?",
+                               (user_id, d)).fetchone()
+        finally:
+            conn.close()
+        emps = {e.get("id"): e for e in wa_outbox._employees()}
+        jid = wa_outbox.wa_jid((emps.get(CHECKOUT_REPORT_TO) or {}).get("whatsapp", ""))
+        if not jid:
+            return
+        name = (emps.get(user_id) or {}).get("name") or user_id
+        done_st = ("done", "completed", "complete", "need_for_approval")
+        done = [r for r in rows if str(r[1]).lower() in done_st]
+        pend = [r for r in rows if str(r[1]).lower() not in done_st]
+        lines = [f"*{name} checked out* ({out[0] if out and out[0] else 'now'})"]
+        lines.append(f"\n*Done ({len(done)})*" if done else "\n*Done:* nothing marked done")
+        lines += [f"- {str(r[0])[:80]}" for r in done[:12]]
+        if pend:
+            lines.append(f"\n*Not done ({len(pend)})*")
+            for r in pend[:12]:
+                lines.append(f"- {str(r[0])[:80]}" + (f"\n  Blocker: {str(r[2])[:150]}" if r[2].strip() else ""))
+        wa_outbox.enqueue(jid, "\n".join(lines))
+    except Exception:
+        logger.exception("notify_checkout failed for %s", user_id)
+
+
 @attendance_bp.route("/api/attendance/checkout", methods=["POST"])
 def attendance_checkout():
     body = _attendance_payload()
@@ -355,6 +403,7 @@ def attendance_checkout():
         return jsonify({"error": blockers_message(missing), "missing_blockers": missing}), 409
     lat, lng = _parse_latlng(body)
     date_ist, checkout_time = _attendance_checkout(user_id, lat, lng)
+    notify_checkout(user_id)
     return jsonify({
         "success": True,
         "user_id": user_id,

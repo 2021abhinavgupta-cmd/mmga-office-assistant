@@ -3563,6 +3563,8 @@ def _run_tool(name: str, tool_input: dict, identity: dict,
                     if _missing:
                         return "Not checked out. " + blockers_message(_missing) + ". Tell me the blocker for each (or 'no blocker: <reason>') and I'll add it."
                     _attendance_checkout(identity["id"])
+                    from routes.attendance import notify_checkout
+                    notify_checkout(identity["id"])
                     return "Checked you out. See you tomorrow."
             except Exception:
                 logger.exception("whatsapp_agent: set_attendance failed")

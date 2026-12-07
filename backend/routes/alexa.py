@@ -299,6 +299,8 @@ def _office_attendance(emp: dict, text: str) -> dict | None:
                     held.append(str(p["name"]).split(" ")[0])
                 else:
                     _attendance_checkout(p["id"])
+                    from routes.attendance import notify_checkout
+                    notify_checkout(p["id"])
                     done.append(str(p["name"]).split(" ")[0])
     except Exception:
         logger.exception("alexa: office attendance failed")
