@@ -396,14 +396,42 @@ def _skill_id() -> str:
 
 
 def _apl_document() -> dict:
+    """Echo Show screen: orange header, then the answer one line per row
+    (headings in orange, list items with a bullet), scrollable by touch."""
     return {"type": "APL", "version": "2024.3", "mainTemplate": {"parameters": ["payload"], "items": [
         {"type": "Container", "width": "100vw", "height": "100vh", "paddingLeft": "5vw",
-         "paddingRight": "5vw", "paddingTop": "4vh", "paddingBottom": "3vh",
+         "paddingRight": "5vw", "paddingTop": "3vh", "paddingBottom": "2vh",
          "items": [
-             {"type": "Text", "text": "Lumina", "color": "#f97316", "fontSize": "6vh", "fontWeight": "700"},
-             {"type": "ScrollView", "height": "78vh", "item": {
-                 "type": "Text", "text": "${payload.t}", "color": "#ececf1", "fontSize": "4.4vh",
-                 "paddingTop": "2vh"}}]}]}}
+             {"type": "Container", "direction": "row", "alignItems": "center", "items": [
+                 {"type": "Frame", "width": "1.2vh", "height": "6vh", "backgroundColor": "#f97316",
+                  "borderRadius": "0.6vh"},
+                 {"type": "Text", "text": "${payload.title}", "color": "#f97316", "fontSize": "5.5vh",
+                  "fontWeight": "700", "paddingLeft": "2vw"}]},
+             {"type": "Sequence", "height": "76vh", "paddingTop": "2vh", "data": "${payload.lines}",
+              "items": [{"type": "Text",
+                         "text": "${data.b ? '•  ' + data.t : data.t}",
+                         "color": "${data.h ? '#f97316' : '#ececf1'}",
+                         "fontSize": "${data.h ? '4.6vh' : '4vh'}",
+                         "fontWeight": "${data.h ? '700' : '400'}",
+                         "paddingTop": "${data.h ? '1.6vh' : '0.6vh'}"}]},
+             {"type": "Text", "text": "Say: Alexa, ask Lumina ...", "color": "#7c7c88", "fontSize": "2.8vh"}]}]}}
+
+
+def _apl_lines(card: str) -> list:
+    """Split an answer into display rows: heading (was *bold*), bullet, or plain."""
+    rows = []
+    for raw in str(card or "").splitlines():
+        s = raw.strip()
+        if not s:
+            continue
+        head = bool(re.match(r"^\*[^*]+\*:?$", s)) or s.endswith(":")
+        bullet = bool(re.match(r"^(?:\d{1,3}[.)]|[-•*])\s+", s))
+        s = re.sub(r"^(?:\d{1,3}[.)]|[-•*])\s+", "", s)
+        s = s.replace("✅", "Done:").replace("❌", "Not done:")
+        s = re.sub(r"[*_~`#]", "", s).strip()
+        if s:
+            rows.append({"t": s[:180], "h": head, "b": bullet and not head})
+    return rows[:60]
 
 
 def _decorate(body: dict, resp):
@@ -417,13 +445,19 @@ def _decorate(body: dict, resp):
         ctx = alexa_ctx.get() or {}
         card = (r.get("card") or {}).get("content")
         if card and ctx.get("apl"):
-            text = re.sub(r"[*_~`#]", "", str(card)).replace("\n", "<br>")[:4000]
             r["directives"] = [{"type": "Alexa.Presentation.APL.RenderDocument", "token": "lumina",
                                 "document": _apl_document(),
-                                "datasources": {"payload": {"t": text}}}]
+                                "datasources": {"payload": {"title": "Lumina",
+                                                            "lines": _apl_lines(card)}}}]
         if ctx.get("need_reminder_permission"):
-            r["card"] = {"type": "AskForPermissionsConsent",
-                         "permissions": [alexa_ctx.REMINDER_PERMISSION]}
+            # ask for the Reminders permission BY VOICE (Alexa runs the consent
+            # dialogue, then sends Connections.Response which we handle below)
+            r.setdefault("directives", []).append({
+                "type": "Connections.SendRequest", "name": "AskFor", "token": "reminders",
+                "payload": {"@type": "AskForPermissionsConsentRequest", "@version": "1",
+                            "permissionScope": alexa_ctx.REMINDER_PERMISSION}})
+            r["shouldEndSession"] = True
+            r.pop("reprompt", None)
         return jsonify(data)
     except Exception:
         logger.exception("alexa: decorate failed")
@@ -478,6 +512,14 @@ def _alexa_inner():
         if req.get("error"):
             LAST["error"] = f"session ended: {req.get('error')}"
         return jsonify({"version": "1.0", "response": {}})
+
+    if rtype == "Connections.Response":
+        status = str(((req.get("payload") or {}).get("status")) or "").upper()
+        if status == "ACCEPTED":
+            return jsonify(_resp("Reminders are on. Say the reminder again and I'll set it.",
+                                 reprompt="What should I remind you about?"))
+        return jsonify(_resp("Okay, I won't set reminders on this device. They'll still come on WhatsApp.",
+                             end=True))
 
     keys = _keys(body)
     emp = _employee(alexa_link.employee_for(keys))

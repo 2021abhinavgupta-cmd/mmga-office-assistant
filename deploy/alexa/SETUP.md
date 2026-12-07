@@ -1,4 +1,4 @@
-# Alexa (Lumina) setup checklist
+﻿# Alexa (Lumina) setup checklist
 
 Do these once. Everything else is already in the code.
 
@@ -32,3 +32,4 @@ session then stays open for follow-ups, so you don't need to say "Lumina" again 
 ## Check it
 
 `GET /api/companion/alexa-status?token=...` shows the last request, errors and who is linked.
+
