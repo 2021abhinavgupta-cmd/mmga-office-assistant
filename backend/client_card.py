@@ -136,6 +136,44 @@ def _blockers(tasks: list, today: date, client_name: str = "") -> list:
     return out
 
 
+def _item_label(t: dict) -> str:
+    """'Reel, Operations'. Calendar rows often have no Post Title, so fall back
+    to the Content cell, then the first line of the script."""
+    title = str(t.get("title") or "")
+    kind = _SOCIAL_TITLE.search(title)
+    name = _SOCIAL_TITLE.sub("", title).strip(" -:")
+    if not name or name.lower() == "new idea":
+        desc = str(t.get("description") or t.get("submission_note") or "")
+        found = (re.search(r"Content:\s*([^|\n]+)", desc) or re.search(r"Scripts:\s*([^|\n]+)", desc))
+        name = found.group(1).strip() if found else ""
+    name = name if len(name) <= 50 else name[:47].rstrip() + "..."
+    return ", ".join(x for x in (kind.group(1).title() if kind else "", name) if x) or "Untitled"
+
+
+def week_list(client_name: str, week: str = "this") -> str:
+    """Every dated item of one client for this week or next week, one per line."""
+    c = _client_row(client_name)
+    if not c:
+        return "I can't find that client. Use get_clients for the list."
+    week = "next" if str(week).lower().startswith("next") else "this"
+    today = _today()
+    mon = today - timedelta(days=today.weekday()) + timedelta(days=7 if week == "next" else 0)
+    sun = mon + timedelta(days=6)
+    rows = sorted((t for t in _tasks(c) if mon.isoformat() <= _due(t) <= sun.isoformat()), key=_due)
+    head = (f"*{str(c.get('name', client_name)).upper()}* {week} week "
+            f"({mon.day} {mon:%b} to {sun.day} {sun:%b})")
+    if not rows:
+        return head + f"\nNothing dated for {week} week."
+    lines = [head]
+    for t in rows[:30]:
+        d = date.fromisoformat(_due(t))
+        status = _st(t).replace("_", " ") or "no status"
+        lines.append(f"{d:%a} {d.day} {d:%b}: {_item_label(t)} ({status})")
+    if len(rows) > 30:
+        lines.append(f"and {len(rows) - 30} more")
+    return "\n".join(lines)
+
+
 def gather(client_name: str) -> dict | None:
     """All the numbers for one client (also used by ops_rhythm). None if unknown."""
     c = _client_row(client_name)

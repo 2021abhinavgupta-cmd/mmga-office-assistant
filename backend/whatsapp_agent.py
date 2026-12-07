@@ -972,6 +972,45 @@ _MORE_Q = re.compile(
     r"(?:show\s+)?(?:more|the rest|rest|all of them|show all|see all|list all))\s*[?.!]*\s*$", re.I)
 
 
+_WEEK_WORD = re.compile(r"\b(this|next)\s+week(?:'s)?\b", re.I)
+# Everything a plain "what's on for <client> this week" may contain besides the
+# client and the week. Any other word means a different question -> the model.
+_CLIENT_WEEK_FILLER = set(
+    "lumina hey what whats what's all the things thing stuff is are going on happening up in for at of "
+    "with we do does have has got scheduled schedule planned plan lined posts post posting content "
+    "calendar show me us list give tell about any pending due live work client doing coming there to".split())
+
+
+def _client_names() -> list:
+    """Client names on the Lumina board (not the agency itself)."""
+    try:
+        if not notion_store.is_configured():
+            return []
+        names = [str(c.get("name") or "").strip() for c in notion_store.list_clients()]
+    except Exception:
+        logger.debug("whatsapp_agent: client names failed", exc_info=True)
+        return []
+    return [n for n in names if len(n) >= 3 and n.lower() not in ("mmga", "daily standup tasks")]
+
+
+def _fast_client_week(text: str):
+    """('get_client_status', {...week}) for 'what is going on this week in
+    <client>', or None."""
+    week = _WEEK_WORD.search(text or "")
+    if not week or len(text) > 160:
+        return None
+    rest = _WEEK_WORD.sub(" ", text)
+    for name in sorted(_client_names(), key=len, reverse=True):
+        rx = re.compile(r"(?<![a-z0-9])" + re.escape(name) + r"(?![a-z0-9])", re.I)
+        if not rx.search(rest):
+            continue
+        words = re.findall(r"[a-z0-9']+", rx.sub(" ", rest).lower())
+        if all(w in _CLIENT_WEEK_FILLER for w in words):
+            return "get_client_status", {"client": name, "week": week.group(1).lower()}
+        return None
+    return None
+
+
 def _fast_standup_command(text: str):
     """(tool, args) for the plain standup commands that don't need the model:
     add X to my standup, show my tasks, mark X done. None otherwise. Anything
@@ -996,6 +1035,9 @@ def _fast_standup_command(text: str):
         return "get_task_schedule", {"when": "week"}
     if _PENDING_Q.match(text):
         return "get_my_tasks", {}
+    cw = _fast_client_week(text)
+    if cw:
+        return cw
     cm = _CLIENT_Q.match(text)
     if cm:
         who = cm.group(1).strip(" .,:;-\"'")
@@ -1930,7 +1972,10 @@ _EMPLOYEE_TOOLS = [
                 "client": {"type": "string", "description": "The client's name."},
                 "detail": {"type": "boolean", "description": "true when the person asks for "
                            "more detail / 'tell in detail' about a client already discussed: "
-                           "adds the actual posts and tasks behind each number."}
+                           "adds the actual posts and tasks behind each number."},
+                "week": {"type": "string", "enum": ["this", "next"], "description": "Set when the "
+                         "question is what is happening / scheduled for this client this week or "
+                         "next week: returns each item with its date instead of the card."}
             },
             "required": ["client"],
         },
@@ -3674,6 +3719,8 @@ def _run_tool(name: str, tool_input: dict, identity: dict,
             if not cli:
                 return "Which client? Use get_clients for the list."
             import client_card
+            if (tool_input or {}).get("week"):
+                return client_card.week_list(cli, tool_input["week"])
             if (tool_input or {}).get("detail"):
                 return client_card.detail(cli)
             return client_card.card(cli)
@@ -3689,12 +3736,21 @@ def _run_tool(name: str, tool_input: dict, identity: dict,
 def _org_block() -> str:
     """MMGA org reference (org_profile.py) for employees. Static between edits,
     so it sits inside the cached system-prompt block."""
+    block = ""
     try:
         import org_profile
-        return org_profile.prompt_block()
+        block = org_profile.prompt_block()
     except Exception:
         logger.debug("whatsapp_agent: org block failed", exc_info=True)
-        return ""
+    # A client added on the board after the org document must not be mistaken
+    # for the public company or college of the same name.
+    names = _client_names()
+    if names:
+        block += ("\nCLIENTS ON THE LUMINA BOARD: " + ", ".join(sorted(names)) + ". A question "
+                  "naming one of these is about MMGA's work for that client: answer from "
+                  "get_client_status or get_content_calendar, never search_web, unless the "
+                  "person explicitly asks for outside news or facts about the organisation.\n")
+    return block
 
 
 def _standing_rules_block(identity: dict) -> str:
