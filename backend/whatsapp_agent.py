@@ -3061,7 +3061,17 @@ def _run_tool(name: str, tool_input: dict, identity: dict,
             if not jid:
                 return "You have no WhatsApp number on file for me to remind you at."
             if wa_outbox.enqueue(jid, f"Reminder: {msg[:600]}", send_after=when):
-                return (f"Added a reminder for {when} (IST): {msg[:120]}"
+                _echo = ""
+                try:
+                    import alexa_ctx
+                    if alexa_ctx.get():       # spoken on an Alexa device: also ring it there
+                        _res = alexa_ctx.create_reminder(msg, when)
+                        _echo = {"ok": " It will also ring on your Echo.",
+                                 "denied": " To also ring on your Echo, allow reminders for Lumina in the Alexa app."
+                                 }.get(_res, "")
+                except Exception:
+                    pass
+                return (f"Added a reminder for {when} (IST): {msg[:120]}" + _echo
                         + (" -- it will come to your private chat, not the group." if in_group else ""))
             return "(couldn't set that reminder just now)"
 

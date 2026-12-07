@@ -1,0 +1,27 @@
+{
+  "manifest": {
+    "publishingInformation": {
+      "locales": {
+        "en-IN": {
+          "name": "Lumina",
+          "summary": "Your MMGA office assistant by voice.",
+          "description": "Ask about tasks, clients, approvals, attendance and more.",
+          "examplePhrases": ["Alexa, open Lumina", "Alexa, ask Lumina what are my tasks", "Alexa, ask Lumina to check in Nupur"]
+        }
+      },
+      "isAvailableWorldwide": false,
+      "testingInstructions": "Private skill for the MMGA team.",
+      "category": "BUSINESS_AND_FINANCE",
+      "distributionCountries": ["IN"]
+    },
+    "apis": {
+      "custom": {
+        "endpoint": { "uri": "https://lumina.mmga.agency/api/alexa", "sslCertificateType": "Wildcard" },
+        "interfaces": [ { "type": "ALEXA_PRESENTATION_APL" } ]
+      }
+    },
+    "manifestVersion": "1.0",
+    "permissions": [ { "name": "alexa::alerts:reminders:skill:readwrite" } ],
+    "privacyAndCompliance": { "allowsPurchases": false, "usesPersonalInfo": true, "isChildDirected": false, "containsAds": false }
+  }
+}

@@ -27,6 +27,7 @@ from datetime import datetime, timezone
 
 from flask import Blueprint, jsonify, request
 
+import alexa_ctx
 import alexa_link
 import alexa_verify
 from extensions import limiter
@@ -212,7 +213,10 @@ def _ask(emp: dict, text: str, deadline: float) -> dict:
     state = {"done": False, "deferred": False, "reply": ""}
     lock = threading.Lock()
 
+    _ctx = alexa_ctx.get()
+
     def work():
+        alexa_ctx.set(_ctx)
         try:
             reply = _reply_text(whatsapp_agent.handle_message(phone, text, channel="voice"))
         except Exception:
@@ -391,9 +395,57 @@ def _skill_id() -> str:
     return os.getenv("ALEXA_SKILL_ID", "").strip() or DEFAULT_SKILL_ID
 
 
+def _apl_document() -> dict:
+    return {"type": "APL", "version": "2024.3", "mainTemplate": {"parameters": ["payload"], "items": [
+        {"type": "Container", "width": "100vw", "height": "100vh", "paddingLeft": "5vw",
+         "paddingRight": "5vw", "paddingTop": "4vh", "paddingBottom": "3vh",
+         "items": [
+             {"type": "Text", "text": "Lumina", "color": "#f97316", "fontSize": "6vh", "fontWeight": "700"},
+             {"type": "ScrollView", "height": "78vh", "item": {
+                 "type": "Text", "text": "${payload.t}", "color": "#ececf1", "fontSize": "4.4vh",
+                 "paddingTop": "2vh"}}]}]}}
+
+
+def _decorate(body: dict, resp):
+    """Echo Show: show the answer on screen. Reminder permission: ask for it in
+    the Alexa app. Both only when the device/state calls for it."""
+    try:
+        data = resp.get_json(silent=True)
+        if not isinstance(data, dict) or "response" not in data:
+            return resp
+        r = data["response"]
+        ctx = alexa_ctx.get() or {}
+        card = (r.get("card") or {}).get("content")
+        if card and ctx.get("apl"):
+            text = re.sub(r"[*_~`#]", "", str(card)).replace("\n", "<br>")[:4000]
+            r["directives"] = [{"type": "Alexa.Presentation.APL.RenderDocument", "token": "lumina",
+                                "document": _apl_document(),
+                                "datasources": {"payload": {"t": text}}}]
+        if ctx.get("need_reminder_permission"):
+            r["card"] = {"type": "AskForPermissionsConsent",
+                         "permissions": [alexa_ctx.REMINDER_PERMISSION]}
+        return jsonify(data)
+    except Exception:
+        logger.exception("alexa: decorate failed")
+        return resp
+
+
 @alexa_bp.route("/api/alexa", methods=["POST"])
 @limiter.limit("60 per minute")
 def alexa_webhook():
+    ctx = {}
+    try:
+        b = json.loads((request.get_data(cache=True) or b"{}").decode("utf-8"))
+        sysx = (b.get("context") or {}).get("System") or {}
+        ctx = {"api_endpoint": sysx.get("apiEndpoint"), "api_token": sysx.get("apiAccessToken"),
+               "apl": "Alexa.Presentation.APL" in ((sysx.get("device") or {}).get("supportedInterfaces") or {})}
+    except Exception:
+        pass
+    alexa_ctx.set(ctx)
+    return _decorate({}, _alexa_inner())
+
+
+def _alexa_inner():
     started = time.time()
     raw = request.get_data(cache=True) or b""
     ok, why = alexa_verify.verify(request.headers, raw)
