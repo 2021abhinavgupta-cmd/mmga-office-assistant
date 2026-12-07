@@ -151,4 +151,9 @@ assert rows["2026-12-09"] == ("Full Day", "Late check-in"), rows["2026-12-09"]
 assert rows["2026-12-11"] == ("Half Day", "Late check-in (half day)"), rows["2026-12-11"]
 assert rows["2026-12-08"][0] == "Full Day"
 
+import leave_store
+b = leave_store.get_balance("emp002", on_date="2026-12-20")
+assert b["used"] == 2.0, b   # 0.5 half-day leave + 3 late half days (11th, 17th, 18th) x 0.5
+assert any(x["kind"] == "late" and x["start"] == "2026-12-11" and x["days"] == 0.5 for x in b["details"]), b["details"]
+assert any(x["kind"] == "leave" and x["start"] == "2026-12-15" for x in b["details"])
 print("ALL PASS")

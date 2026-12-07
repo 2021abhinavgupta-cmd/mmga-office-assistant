@@ -885,6 +885,27 @@ def _deduction_in_window(start_date: str, end_date: str, leave_type: str,
     return total
 
 
+LATE_HALF_DEDUCTION = 0.5   # a late-check-in half day costs half a leave day (2 of them = 1 leave)
+
+
+def _late_half_days(user_id: str, y_start: str, y_end: str) -> list:
+    """Late-check-in half days (3rd+ late day of a month, late_rule.py) inside a leave year."""
+    try:
+        import late_rule  # imported here: late_rule imports this module
+        out = []
+        d = _date.fromisoformat(y_start).replace(day=1)
+        end = _date.fromisoformat(y_end)
+        while d <= end:
+            for day in sorted(late_rule.half_days(user_id, d.strftime("%Y-%m"))):
+                if y_start <= day <= y_end:
+                    out.append(day)
+            d = (d.replace(day=28) + timedelta(days=4)).replace(day=1)
+        return out
+    except Exception:
+        logger.exception("leave_store: late half days unavailable")
+        return []
+
+
 def get_balance(user_id: str, year: int | None = None,
                 on_date: str | None = None) -> dict:
     """Balance for one leave year: the one containing `on_date` (default today),
@@ -907,7 +928,20 @@ def get_balance(user_id: str, year: int | None = None,
             (user_id, y_start, y_end),
         ).fetchall()
         hol = _holiday_dates(y_start, y_end)   # public holidays cost no leave
-        used = sum(_deduction_in_window(r[0], r[1], r[2], y_start, y_end, hol) for r in rows)
+        details = []
+        used = 0.0
+        for r in rows:
+            n = _deduction_in_window(r[0], r[1], r[2], y_start, y_end, hol)
+            used += n
+            if n:
+                details.append({"kind": "leave", "start": r[0], "end": r[1],
+                                "leave_type": r[2] or "full", "days": n})
+        late_half = _late_half_days(user_id, y_start, y_end)
+        for d in late_half:
+            details.append({"kind": "late", "start": d, "end": d, "leave_type": "half",
+                            "days": LATE_HALF_DEDUCTION})
+        used += LATE_HALF_DEDUCTION * len(late_half)
+        details.sort(key=lambda x: x["start"])
 
         try:
             comp_rows = conn.execute(
@@ -935,6 +969,7 @@ def get_balance(user_id: str, year: int | None = None,
     return {"base": ANNUAL_BASE_DAYS, "comp_earned": round(comp_earned, 2),
             "used": round(used, 2), "remaining": round(remaining, 2),
             "year": int(y_start[:4]), "period_start": y_start, "period_end": y_end,
+            "details": details,
             "ot_pending_hours": ot_pending_hours,
             "ot_conversion_hours": OT_CONVERSION_HOURS,
             "ot_expiry_months": OT_EXPIRY_MONTHS}

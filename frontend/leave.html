@@ -63,6 +63,7 @@ body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--txt); m
 
   <div class="card">
     <div class="balance-strip" id="balance-strip">Loading…</div>
+    <div id="used-details" style="display:none;margin-top:12px;padding:12px 14px;border:1px solid var(--bdr,#444);border-radius:10px;font-size:.9rem"></div>
   </div>
 
   <div class="card" id="hr-panel" style="display:none;">
@@ -224,9 +225,10 @@ async function loadBalance(){
     const otHours = d.ot_pending_hours || 0;
     const otThreshold = d.ot_conversion_hours || 24;
     const canConvert = otHours >= otThreshold;
+    window._usedDetails = d.details || [];
     document.getElementById("balance-strip").innerHTML = `
       <div class="balance-item"><div class="num">${d.remaining}</div><div class="lbl">Remaining</div></div>
-      <div class="balance-item"><div class="num">${d.used}</div><div class="lbl">Used (${leaveDate(d.period_start)} to ${leaveDate(d.period_end)})</div></div>
+      <div class="balance-item" style="cursor:pointer" title="Click to see where leave was used" onclick="toggleUsed()"><div class="num">${d.used}</div><div class="lbl">Used (${leaveDate(d.period_start)} to ${leaveDate(d.period_end)}) &#9662;</div></div>
       <div class="balance-item"><div class="num">${d.comp_earned}</div><div class="lbl">Comp-Off Earned</div></div>
       <div class="balance-item"><div class="num">${d.base}</div><div class="lbl">Base Pool</div></div>
       <div class="balance-item">
@@ -238,6 +240,21 @@ async function loadBalance(){
       <button class="btn-convert" id="convert-ot-btn" ${canConvert ? "" : "disabled"} onclick="convertOvertime()">Convert to Leave</button>
     `;
   }catch(e){ toast("Couldn't load balance","err"); }
+}
+
+function toggleUsed(){
+  const box = document.getElementById("used-details");
+  if (box.style.display !== "none"){ box.style.display = "none"; return; }
+  const esc = s => String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+  const rows = (window._usedDetails || []).map(x => {
+    const when = x.start === x.end ? leaveDate(x.start) : `${leaveDate(x.start)} to ${leaveDate(x.end)}`;
+    const what = x.kind === "late" ? "Late check-in (half day)" : (x.leave_type === "half" ? "Half-day leave" : "Leave");
+    return `<div style="display:flex;justify-content:space-between;gap:16px;padding:4px 0"><span>${esc(when)} &middot; ${what}</span><b>${x.days}</b></div>`;
+  }).join("");
+  box.innerHTML = `<div style="font-weight:600;margin-bottom:6px">Where your leave was used</div>` +
+    (rows || `<div>Nothing used yet in this leave year.</div>`) +
+    `<div style="margin-top:6px;color:var(--muted);font-size:.8rem">Late check-in half days cost 0.5 day each, so two of them use one leave day.</div>`;
+  box.style.display = "block";
 }
 
 async function convertOvertime(){
