@@ -1021,7 +1021,9 @@ def _fast_client_week(text: str):
     return None
 
 
-_NOW_WORD = re.compile(r"\b(going|happening|status|update|updates|scheduled|lined up)\b", re.I)
+_POSTING_WORD = re.compile(r"\b(posting|postings|posts?|schedule|calendar)\b", re.I)
+_NOW_WORD = re.compile(
+    r"\b(going|happening|status|update|updates|scheduled|lined up|posting|postings|posts?|schedule|calendar)\b", re.I)
 _NOW_FILLER = _CLIENT_WEEK_FILLER | set(
     "status update updates where how how's hows today now currently right are we".split())
 _CLIENT_STATUS_WORDS = re.compile(
@@ -1051,7 +1053,7 @@ def _fast_client_now(text: str):
     if any(w not in _NOW_FILLER for w in re.findall(r"[a-z0-9']+", rest.lower())):
         return None
     import org_profile
-    if org_profile.find_project(name):
+    if org_profile.find_project(name) and not _POSTING_WORD.search(text):
         return "get_client_status", {"client": name}
     return "get_client_status", {"client": name, "week": "this"}
 
