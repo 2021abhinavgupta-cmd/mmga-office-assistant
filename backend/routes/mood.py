@@ -60,14 +60,15 @@ def mood_today():
     conn = get_connection()
     try:
         ensure_table(conn)
-        m = conn.execute("SELECT mood FROM daily_mood WHERE user_id=? AND date=?", (uid, today)).fetchone()
+        m = conn.execute("SELECT mood, COALESCE(reason,'') FROM daily_mood WHERE user_id=? AND date=?",
+                         (uid, today)).fetchone()
         a = conn.execute(
             "SELECT checkin_time FROM daily_attendance WHERE user_id=? AND date=?", (uid, today)
         ).fetchone()
     finally:
         conn.close()
     checked_in = bool(a and a[0])
-    return jsonify({"mood": m[0] if m else None, "checked_in": checked_in,
+    return jsonify({"mood": m[0] if m else None, "reason": m[1] if m else "", "checked_in": checked_in,
                     "needs_mood": checked_in and not m})
 
 
