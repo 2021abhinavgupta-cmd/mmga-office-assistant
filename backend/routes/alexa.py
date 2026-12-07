@@ -247,6 +247,71 @@ def _ask(emp: dict, text: str, deadline: float) -> dict:
     return _resp(speech, reprompt="Anything else?", card=reply)
 
 
+# ---------- office check-in by voice ---------------------------------------
+# The office Alexa is linked to a leader. Anyone can walk up and say
+# "check in Nupur" / "I'm Nupur, check me in"; only leaders may name others.
+OFFICE_NAMERS = {"emp001", "emp003", "emp004"}
+_CHECK = re.compile(r"\b(?:check(?:ing)?[ -]?(in|out)|clock(?:ing)?[ -]?(in|out)|sign(?:ing)?[ -]?(in|out)|"
+                    r"check\s+\w+\s+(in|out))\b", re.I)
+
+
+def _active_people() -> list:
+    try:
+        import utils
+        bad = {"inactive", "disabled", "left", "removed", "archived", "former"}
+        return [e for e in utils._load_employees().get("employees", [])
+                if str(e.get("status", "active")).strip().lower() not in bad]
+    except Exception:
+        logger.exception("alexa: roster failed")
+        return []
+
+
+def _office_attendance(emp: dict, text: str) -> dict | None:
+    """Handle a spoken check-in/out. Returns a response, or None if it isn't one."""
+    m = _CHECK.search(text or "")
+    if not m:
+        return None
+    direction = next((g for g in m.groups() if g), "").lower()
+    low = (text or "").lower()
+    if re.search(r"\b(everyone|everybody|all of us|the team)\b", low):
+        return _resp("I check people in one at a time. Say check in, then the person's name.",
+                     reprompt="Say check in, then a name.")
+    people = _active_people()
+    named = [p for p in people
+             if re.search(r"\b" + re.escape(str(p.get("name", "")).split(" ")[0].lower()) + r"\b", low)
+             and str(p.get("name", "")).strip()]
+    me = emp.get("id")
+    if not named:
+        named = [p for p in people if p.get("id") == me] or named
+    if any(p.get("id") != me for p in named) and me not in OFFICE_NAMERS:
+        return _resp("I can only check you in from your own linked Alexa.", end=True)
+    if not named:
+        return _resp("Whose check in? Say check in, then the name.", reprompt="Say check in, then a name.")
+    done, held = [], []
+    try:
+        from routes.attendance import _attendance_checkin, _attendance_checkout, missing_blockers
+        for p in named:
+            if direction == "in":
+                _attendance_checkin(p["id"])
+                done.append(str(p["name"]).split(" ")[0])
+            else:
+                if missing_blockers(p["id"]):
+                    held.append(str(p["name"]).split(" ")[0])
+                else:
+                    _attendance_checkout(p["id"])
+                    done.append(str(p["name"]).split(" ")[0])
+    except Exception:
+        logger.exception("alexa: office attendance failed")
+        return _resp("Sorry, I couldn't update attendance just now.", end=True)
+    verb = "checked in" if direction == "in" else "checked out"
+    parts = []
+    if done:
+        parts.append(f"{' and '.join(done)} {'is' if len(done) == 1 else 'are'} {verb}.")
+    if held:
+        parts.append(f"{' and '.join(held)} can't check out yet, blockers are missing. Answer on WhatsApp.")
+    return _resp(" ".join(parts), reprompt="Anything else?")
+
+
 def _collect(emp: dict) -> dict:
     p = alexa_link.get_pending(emp["id"])
     if not p:
@@ -365,6 +430,9 @@ def alexa_webhook():
         text = f"{_INTENT_PREFIX[intent]} {heard}".strip()
         if _ANSWER_Q.search(text) and alexa_link.get_pending(emp["id"]):
             return jsonify(_collect(emp))
+        att = _office_attendance(emp, text)
+        if att is not None:
+            return jsonify(att)
         out = _ask(emp, text, deadline)
         LAST["took_s"] = round(time.time() - started, 1)
         return jsonify(out)
