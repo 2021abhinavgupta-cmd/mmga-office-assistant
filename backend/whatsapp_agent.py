@@ -177,12 +177,12 @@ def identify_sender(sender: str) -> dict:
     if sender == "office-admin":
         # the shared office Alexa's own admin profile (routes/alexa.py): not a
         # person, full admin access, no phone number
-        oname = "Maya"
+        oname = "Human"
         try:
             _c = get_connection()
             _r = _c.execute("SELECT value FROM app_settings WHERE key='alexa_office_name'").fetchone()
             _c.close()
-            oname = (_r[0] if _r and _r[0] else "").strip() or "Maya"
+            oname = (_r[0] if _r and _r[0] else "").strip() or "Human"
         except Exception:
             pass
         return {"kind": "employee", "id": "office", "name": oname, "role": "Office admin"}

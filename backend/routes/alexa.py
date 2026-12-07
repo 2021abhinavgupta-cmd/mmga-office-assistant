@@ -329,7 +329,7 @@ def _after(lines: list, marker: str) -> list:
     return got
 
 
-OFFICE_DEFAULT_NAME = "Maya"   # the office profile's name; a leader can change it by voice: "your name is <name>"
+OFFICE_DEFAULT_NAME = "Human"   # the office profile's name; a leader can change it by voice: "your name is <name>"
 _NAMEIT = re.compile(r"\b(?:your name is|call yourself|rename yourself(?: to)?|be called)\s+([A-Za-z]{2,20})\b", re.I)
 _REG = re.compile(r"\b(?:this is|make this|set this|register this|use this)\b.*\b(?:as )?(?:the )?office\b", re.I)
 _UNREG = re.compile(r"\b(?:not|stop being|remove|unregister)\b.*\boffice\b", re.I)
