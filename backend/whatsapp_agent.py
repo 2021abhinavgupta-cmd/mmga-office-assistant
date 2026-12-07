@@ -409,8 +409,18 @@ def _all_clients() -> list:
     return _sqlite_clients()
 
 
+# Other names people use for a client on the board: (pattern, board name).
+_ALIAS_RX = [(re.compile(r"(?<![a-z0-9])we[\s-]?school(?![a-z0-9])", re.I), "Welingkar")]
+
+
+def _unalias(text: str) -> str:
+    for rx, board_name in _ALIAS_RX:
+        text = rx.sub(board_name, text or "")
+    return text
+
+
 def _find_client(name: str) -> dict | None:
-    name_l = (name or "").strip().lower()
+    name_l = _unalias((name or "").strip()).lower()
     if not name_l:
         return None
     if notion_store.is_configured():
@@ -999,7 +1009,7 @@ def _fast_client_week(text: str):
     week = _WEEK_WORD.search(text or "")
     if not week or len(text) > 160:
         return None
-    rest = _WEEK_WORD.sub(" ", text)
+    rest = _unalias(_WEEK_WORD.sub(" ", text))
     for name in sorted(_client_names(), key=len, reverse=True):
         rx = re.compile(r"(?<![a-z0-9])" + re.escape(name) + r"(?![a-z0-9])", re.I)
         if not rx.search(rest):
@@ -3746,7 +3756,8 @@ def _org_block() -> str:
     # for the public company or college of the same name.
     names = _client_names()
     if names:
-        block += ("\nCLIENTS ON THE LUMINA BOARD: " + ", ".join(sorted(names)) + ". A question "
+        shown = [n + (" (also called WeSchool)" if n == "Welingkar" else "") for n in sorted(names)]
+        block += ("\nCLIENTS ON THE LUMINA BOARD: " + ", ".join(shown) + ". A question "
                   "naming one of these is about MMGA's work for that client: answer from "
                   "get_client_status or get_content_calendar, never search_web, unless the "
                   "person explicitly asks for outside news or facts about the organisation.\n")
