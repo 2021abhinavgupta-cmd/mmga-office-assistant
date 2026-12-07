@@ -2,6 +2,8 @@
 Identity is the session cookie. The Live Attendance cards show the mood next to the name."""
 from __future__ import annotations
 
+import logging
+
 from flask import Blueprint, jsonify, request
 
 from db import get_connection
@@ -9,6 +11,7 @@ from utils import today_ist, now_ist
 from routes.leave import _require_session
 
 mood_bp = Blueprint("mood", __name__)
+logger = logging.getLogger(__name__)
 
 MOODS = ("awesome", "happy", "mid", "sad", "stressed")
 
@@ -127,6 +130,7 @@ def _tell_hr(uid: str, mood: str, prev: str | None, reason: str = "") -> None:
             text = f"{name} is feeling {_EMOJI.get(mood, '')} {mood} today."
         if reason:
             text += f"\nReason: {reason}"
-        wa_outbox.enqueue(jid, text)
+        if not wa_outbox.enqueue(jid, text):
+            logger.warning("mood: could not queue the WhatsApp to HR for %s", uid)
     except Exception:
-        pass
+        logger.exception("mood: telling HR failed for %s", uid)
