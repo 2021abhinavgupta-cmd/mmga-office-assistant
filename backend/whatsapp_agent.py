@@ -174,6 +174,18 @@ def identify_sender(sender: str) -> dict:
       {"kind": "client", "client_id", "client_name", "client_notion_id"}
       {"kind": "unknown"}
     """
+    if sender == "office-admin":
+        # the shared office Alexa's own admin profile (routes/alexa.py): not a
+        # person, full admin access, no phone number
+        oname = "Admin"
+        try:
+            _c = get_connection()
+            _r = _c.execute("SELECT value FROM app_settings WHERE key='alexa_office_name'").fetchone()
+            _c.close()
+            oname = (_r[0] if _r and _r[0] else "").strip() or "Admin"
+        except Exception:
+            pass
+        return {"kind": "employee", "id": "office", "name": oname, "role": "Office admin"}
     norm = _normalize_phone(sender)
     if not norm:
         return {"kind": "unknown"}
@@ -4798,11 +4810,12 @@ def handle_message(sender: str, text: str, *,
                 _oname = (alexa_ctx.get() or {}).get("office_name")
                 if _oname:
                     sys_prompt.append({"type": "text", "text": (
-                        f"THIS IS THE SHARED OFFICE DEVICE. You are {_oname}, the office's admin assistant. "
-                        "Whoever is speaking could be any team member or a founder; do NOT assume it is "
-                        f"{identity.get('name', 'the linked person')} and do not address them by that name "
-                        "unless they say who they are. You have full admin access for the team: answer about "
-                        "anyone's tasks, attendance, clients and approvals. Talk like a friendly person, not a robot.")})
+                        f"THIS IS THE SHARED OFFICE DEVICE. You are {_oname}, the office's admin assistant, "
+                        "not any one person's assistant. Whoever is speaking could be any team member or a "
+                        "founder; don't assume who it is and don't address them by a name unless they say it. "
+                        "You have full admin access for the team: answer about anyone's tasks, attendance, "
+                        "clients and approvals. You have no personal standup of your own. Talk like a friendly "
+                        "person, not a robot.")})
             except Exception:
                 pass
         # In a group, give the model what was just said there (stored by

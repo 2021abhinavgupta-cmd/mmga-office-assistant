@@ -1226,6 +1226,18 @@
           ]
         },
         {
+          "name": "Q_your_name_is",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "your name is {q}"
+          ]
+        },
+        {
           "name": "Q_mere",
           "slots": [
             {

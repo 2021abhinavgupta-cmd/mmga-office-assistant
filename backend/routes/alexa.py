@@ -58,7 +58,7 @@ CARRIERS = [
     "i'm", "i am", "we need", "please", "let's", "any", "anything", "my", "our", "the",
     "update", "plan", "compare", "suggest", "recommend", "calculate", "translate", "convert",
     "complete", "finish", "done with", "start", "open", "how many", "how much",
-    "this is", "make this", "register this", "stop being",
+    "this is", "make this", "register this", "stop being", "your name is",
     # Hinglish (en-IN recognises these when spoken)
     "mere", "meri", "mera", "mujhe", "kya", "kaun", "kab", "kitne", "kitna", "kaise", "kahan",
     "aaj", "kal", "batao", "bata", "abhi", "humara", "hamara", "sab",
@@ -208,7 +208,7 @@ def _ask(emp: dict, text: str, deadline: float) -> dict:
     """Run the assistant; answer now if it's quick, else defer."""
     import whatsapp_agent
     phone = emp.get("whatsapp", "")
-    if not re.sub(r"\D", "", phone or ""):
+    if not re.sub(r"\D", "", phone or "") and not emp.get("office"):
         return _resp("Your WhatsApp number isn't set up in Lumina, so I can't look anything up for you.",
                      end=True)
     state = {"done": False, "deferred": False, "reply": ""}
@@ -246,7 +246,7 @@ def _ask(emp: dict, text: str, deadline: float) -> dict:
                      "I'll also send it to your WhatsApp.",
                      reprompt="Say: what's the answer, when you're ready.")
     speech, short = to_speech(reply)
-    if short:
+    if short and not emp.get("office"):
         _send_whatsapp(emp, f"*Your Alexa question:* {text}\n\n{reply}")
         speech += " The full answer is on your WhatsApp."
     return _resp(speech, reprompt="Anything else?", card=reply)
@@ -329,7 +329,8 @@ def _after(lines: list, marker: str) -> list:
     return got
 
 
-OFFICE_DEFAULT_NAME = "Arjun"   # the office assistant's name; change with app_settings alexa_office_name
+OFFICE_DEFAULT_NAME = "Admin"   # the office profile's name; a leader can change it by voice: "your name is <name>"
+_NAMEIT = re.compile(r"\b(?:your name is|call yourself|rename yourself(?: to)?|be called)\s+([A-Za-z]{2,20})\b", re.I)
 _REG = re.compile(r"\b(?:this is|make this|set this|register this|use this)\b.*\b(?:as )?(?:the )?office\b", re.I)
 _UNREG = re.compile(r"\b(?:not|stop being|remove|unregister)\b.*\boffice\b", re.I)
 
@@ -373,6 +374,12 @@ def office_name() -> str:
 def _office_register(emp: dict, text: str, device_id: str) -> dict | None:
     """A leader says 'this is the office device' to make this Echo the shared
     admin device (or 'this is not the office device' to undo it)."""
+    nm = _NAMEIT.search(text or "")
+    if nm and device_id in _office_devices():
+        if emp.get("id") not in OFFICE_NAMERS:
+            return _resp("Only a leader can rename me.", end=True)
+        _set_setting("alexa_office_name", nm.group(1).capitalize())
+        return _resp(f"Okay, call me {nm.group(1).capitalize()}.", reprompt="What do you need?")
     if not device_id or not (_REG.search(text or "") or _UNREG.search(text or "")):
         return None
     if emp.get("id") not in OFFICE_NAMERS:
@@ -412,7 +419,7 @@ def _launch_brief(emp: dict, first: str, office: bool = False) -> dict | None:
         if not text:
             return None
         speech, short = to_speech(_voice_brief(text) or text)
-        if short:
+        if short and not office:
             _send_whatsapp(emp, text)
             speech += " The full dashboard is on your WhatsApp."
         hello = (f"Good morning, this is {office_name()}, your office assistant. " if office
@@ -427,7 +434,7 @@ def _launch_brief(emp: dict, first: str, office: bool = False) -> dict | None:
 # ---------- office check-in by voice ---------------------------------------
 # The office Alexa is linked to a leader. Anyone can walk up and say
 # "check in Nupur" / "I'm Nupur, check me in"; only leaders may name others.
-OFFICE_NAMERS = {"emp001", "emp003", "emp004"}
+OFFICE_NAMERS = {"emp001", "emp003", "emp004", "office"}
 _CHECK = re.compile(r"\b(?:check(?:ing)?[ -]?(in|out)|clock(?:ing)?[ -]?(in|out)|sign(?:ing)?[ -]?(in|out)|"
                     r"check\s+\w+\s+(in|out))\b", re.I)
 
@@ -463,7 +470,8 @@ def _office_attendance(emp: dict, text: str) -> dict | None:
     if any(p.get("id") != me for p in named) and me not in OFFICE_NAMERS:
         return _resp("I can only check you in from your own linked Alexa.", end=True)
     if not named:
-        return _resp("Whose check in? Say check in, then the name.", reprompt="Say check in, then a name.")
+        return _resp("Who is it? Say check in, then your name, for example: check in Nupur.",
+                     reprompt="Say check in, then a name.")
     done, held = [], []
     try:
         from routes.attendance import _attendance_checkin, _attendance_checkout, missing_blockers
@@ -683,6 +691,9 @@ def _alexa_inner():
         c = alexa_ctx.get()
         if c is not None:
             c["office_name"] = office_name()
+        # the office has its own admin profile (not any one person)
+        emp = {"id": "office", "name": office_name(), "whatsapp": "office-admin", "office": True}
+        first = emp["name"]
     if rtype == "LaunchRequest":
         brief = _launch_brief(emp, first, office=office)
         if brief:
