@@ -247,6 +247,41 @@ def _ask(emp: dict, text: str, deadline: float) -> dict:
     return _resp(speech, reprompt="Anything else?", card=reply)
 
 
+def _launch_brief(emp: dict, first: str) -> dict | None:
+    """First 'open Lumina' of the day on a weekday: read the person's morning
+    dashboard (built in code, no model, so it is instant). The session stays
+    open for follow-ups. Later launches just greet. Never raises."""
+    try:
+        from datetime import datetime as _dt, timezone as _tz, timedelta as _td
+        from db import get_connection
+        from utils import today_ist
+        if _dt.now(_tz(_td(hours=5, minutes=30))).weekday() >= 5:
+            return None
+        key = f"alexa_brief_{today_ist()}_{emp['id']}"
+        conn = get_connection()
+        try:
+            claimed = conn.execute("INSERT OR IGNORE INTO app_settings (key, value) VALUES (?, '1')",
+                                   (key,)).rowcount
+            conn.commit()
+        finally:
+            conn.close()
+        if not claimed:
+            return None
+        import morning_dash
+        text = morning_dash.build(emp)
+        if not text:
+            return None
+        speech, short = to_speech(text)
+        if short:
+            _send_whatsapp(emp, text)
+            speech += " The full dashboard is on your WhatsApp."
+        return _resp(f"Good day {first}. " + speech + " What next?",
+                     reprompt="Ask me anything, or say stop.", card=text)
+    except Exception:
+        logger.exception("alexa: launch brief failed")
+        return None
+
+
 # ---------- office check-in by voice ---------------------------------------
 # The office Alexa is linked to a leader. Anyone can walk up and say
 # "check in Nupur" / "I'm Nupur, check me in"; only leaders may name others.
@@ -410,6 +445,9 @@ def alexa_webhook():
 
     first = str(emp.get("name") or "").split(" ")[0] or "there"
     if rtype == "LaunchRequest":
+        brief = _launch_brief(emp, first)
+        if brief:
+            return jsonify(brief)
         return jsonify(_resp(f"Hi {first}, what do you need?",
                              reprompt="You can say: what are my tasks, or ask me anything."))
     if rtype != "IntentRequest":
