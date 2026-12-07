@@ -1178,6 +1178,54 @@
           ]
         },
         {
+          "name": "Q_this_is",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "this is {q}"
+          ]
+        },
+        {
+          "name": "Q_make_this",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "make this {q}"
+          ]
+        },
+        {
+          "name": "Q_register_this",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "register this {q}"
+          ]
+        },
+        {
+          "name": "Q_stop_being",
+          "slots": [
+            {
+              "name": "q",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "stop being {q}"
+          ]
+        },
+        {
           "name": "Q_mere",
           "slots": [
             {
