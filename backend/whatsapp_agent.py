@@ -1601,6 +1601,9 @@ _EMPLOYEE_TOOLS = [
                                         "(e.g. '4')."},
                 "status": {"type": "string", "enum": ["done", "pending"],
                            "description": "done (default) or pending to reopen."},
+                "person": {"type": "string",
+                           "description": "ONLY on the shared office device: whose task "
+                                          "this is (a team member's first name)."},
             },
             "required": ["task"],
         },
@@ -2575,13 +2578,24 @@ def _run_tool(name: str, tool_input: dict, identity: dict,
                 # Never guess: an unknown status ("blocked", "in progress")
                 # silently becoming "done" would close live work.
                 return "(status has to be 'done' or 'pending')"
+            target_id = identity["id"]
+            _person = str((tool_input or {}).get("person") or "").strip()
+            if identity["id"] == "office":
+                # the shared office profile has no standup: it works on a named person's list
+                if not _person:
+                    return ("Whose task is it? Say the person's name, for example: "
+                            "mark Nupur's reel as done.")
+                _pe = _resolve_employee(_person)
+                if not _pe:
+                    return f"I don't know anyone called {_person}."
+                target_id = _pe["id"]
             amb: list = []
-            m = _match_standup_task(identity["id"], q, ambiguous=amb,
+            m = _match_standup_task(target_id, q, ambiguous=amb,
                                     prefer="open" if new_status == "done" else "done")
             if not m and amb:
                 return _which_one(amb)
             if not m:
-                have = _standup_tasks_today(identity["id"])
+                have = _standup_tasks_today(target_id)
                 names = "; ".join(t["title"] for t in have) or "nothing yet"
                 return f"Couldn't find a task matching '{q}'. Today's list: {names}."
             try:
@@ -2609,8 +2623,9 @@ def _run_tool(name: str, tool_input: dict, identity: dict,
             head = (f"Marked done: {m['title']}" if new_status == "done"
                     else f"Reopened: {m['title']}")
             try:
-                head += "\n\n" + _format_standup(
-                    _standup_tasks_today(identity["id"]), "Your")
+                _who = "Your" if target_id == identity["id"] else (
+                    (_pe["name"].split(" ")[0] + "'s"))
+                head += "\n\n" + _format_standup(_standup_tasks_today(target_id), _who)
             except Exception:
                 pass
             return head
@@ -4727,7 +4742,10 @@ def handle_message(sender: str, text: str, *,
                 return ("That confirmation expired or never went through, so nothing was sent. "
                         "Please ask me again.")
         fast = _fast_standup_command((text or "").strip())
-        _fctx = sender if not in_group else f"{sender}|{_norm_group(group_id)}"
+        if fast and identity.get("id") == "office" and fast[0] in (
+                "update_standup_task", "add_standup_task", "get_my_tasks", "get_my_dashboard"):
+            fast = None   # the office profile has no standup of its own: let the model ask whose
+        _fctx =sender if not in_group else f"{sender}|{_norm_group(group_id)}"
         if not fast and _DETAIL_Q.match((text or "").strip()):
             # "tell in detail" right after a client card -> the detailed card for that client
             try:
