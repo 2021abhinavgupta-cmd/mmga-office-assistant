@@ -177,7 +177,9 @@ async function loadCalendarEvents(startISO, endISO){
     if (st === "full")
       out.push({source:"worked", title:`Full day worked${info.hours ? " ("+fmtHM(info.hours)+")" : ""}`, start:ds, end:ds, style:"dot", color:"#22d3a0"});
     else if (st === "half")
-      out.push({source:"worked", title:`Half day worked${info.hours ? " ("+fmtHM(info.hours)+")" : ""}`, start:ds, end:ds, style:"dot", color:"#fbbf24"});
+      out.push({source:"worked", title:`${info.late ? "Half day (late check-in)" : "Half day worked"}${info.hours ? " ("+fmtHM(info.hours)+")" : ""}`, start:ds, end:ds, style:"dot", color:"#fbbf24"});
+    if (info.late && st !== "half")
+      out.push({source:"worked", title:"Late check-in", start:ds, end:ds, style:"ring", color:"#fbbf24"});
   }));
   return out;
 }

@@ -42,11 +42,12 @@
       <div class="an-text"></div>
       <div class="an-row"><a href="leave.html">Open Calendar</a><button type="button">Got it</button></div>`;
     card.querySelector(".an-text").textContent = notice.message;
+    if (notice.title) card.querySelector(".an-kick").textContent = notice.title;
     const button = card.querySelector("button");
     button.addEventListener("click", async () => {
       button.disabled = true;
       try {
-        const r = await fetch(`${API}/api/attendance-notices/${notice.id}/seen`,
+        const r = await fetch(`${API}${notice.seen_url || `/api/attendance-notices/${notice.id}/seen`}`,
           { method: "POST", credentials: "include" });
         // 404 = already closed in another tab: the card should go either way
         if (r.ok || r.status === 404) {

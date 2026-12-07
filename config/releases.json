@@ -204,5 +204,17 @@
       "Applies to the dashboard button, the check-out link, sign out and WhatsApp"
     ],
     "how": "Open Daily Standup, type the reason in the blocker box on each unfinished task, then check out."
+  },
+  {
+    "id": "2026-12-07-check-in-before-12-pm",
+    "date": "2026-12-07",
+    "title": "Check in before 12 PM",
+    "bullets": [
+      "From Tuesday 8 December, check in before 12:00 PM on every working day",
+      "2 late days a month get a warning only; from the 3rd, that day is marked as a half day",
+      "You get a warning when you check in late, and Noorish is told",
+      "Days on leave, weekends and public holidays do not count"
+    ],
+    "how": "Open Lumina or tap Check In before 12 PM. If a late mark is wrong, contact Noorish."
   }
 ]

@@ -1247,6 +1247,9 @@ def job_login_nudge(cfg: dict) -> None:
             fix = ("Reply here with what you're working on and I'll drop it "
                    "into your standup.")
         every_min = max(1, cfg["login_nudge_every"] // 60)
+        if nc and datetime.now().hour < 12:
+            fix += ("\nCheck in before 12:00 PM. After 2 late days in a month, "
+                    "each late day counts as a half day.")
         text = (f"*{name}* — {what}. I'll keep pinging every {every_min} min "
                 f"until it's sorted.\n\n{fix}\n\n"
                 "On leave today? Reply \"on leave\" and I'll stop.")

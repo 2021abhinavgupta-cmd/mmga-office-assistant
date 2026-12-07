@@ -629,7 +629,8 @@ def _overtime_hours(hrs):
 _INACTIVE_STATUSES = {"inactive", "disabled", "left", "removed", "archived", "former"}
 
 
-def _hours_and_day_type(checkin, checkout, is_today, is_approved_leave=False, is_holiday=False):
+def _hours_and_day_type(checkin, checkout, is_today, is_approved_leave=False, is_holiday=False,
+                        late_half=False):
     """(hours:float|None, label:str) for one (checkin_time, checkout_time)
     pair, both plain 'HH:MM:SS' IST or falsy. No midnight-rollover handling
     needed -- both are already clamped inside the same work-day window by
@@ -655,7 +656,9 @@ def _hours_and_day_type(checkin, checkout, is_today, is_approved_leave=False, is
         return None, "Incomplete"
     if hrs < 0:
         return None, "Incomplete"
-    return round(hrs, 2), ("Full Day" if hrs >= _FULL_DAY_MIN_HOURS else "Half Day")
+    # late_half: third or later late check-in of the month (late_rule.py)
+    full = hrs >= _FULL_DAY_MIN_HOURS and not late_half
+    return round(hrs, 2), ("Full Day" if full else "Half Day")
 
 
 def _parse_time_obj(hhmmss):
@@ -797,9 +800,23 @@ def attendance_export_sheets():
             modes.append("Work from home")
         return modes
 
+    import late_rule
+    late_cache = {}
+
+    def _late(uid, dstr):
+        """(is this a late check-in, does it make the day a half day)."""
+        key = (uid, dstr[:7])
+        if key not in late_cache:
+            late_cache[key] = late_rule.late_days(*key)
+        days = late_cache[key]
+        return dstr in days, dstr in days[late_rule.ALLOWED_PER_MONTH:]
+
     def _work_mode(uid, dstr):
         slot = cal_by_day.get(dstr) or {}
         bits = ([f"Holiday: {slot['holiday']}"] if slot.get("holiday") else []) + _modes(uid, dstr)
+        late, half = _late(uid, dstr)
+        if late:
+            bits.append("Late check-in (half day)" if half else "Late check-in")
         return " / ".join(bits)
 
     def _is_approved_leave_day(uid, dstr):
@@ -893,7 +910,8 @@ def attendance_export_sheets():
         completed, carried = task_counts.get((uid, d), (0, 0))
         _, day_type = _hours_and_day_type(cin, cout, d == today,
                                           is_approved_leave=_is_approved_leave_day(uid, d),
-                                          is_holiday=_is_holiday(d))
+                                          is_holiday=_is_holiday(d),
+                                          late_half=_late(uid, d)[1])
         cin_obj, cout_obj = _parse_time_obj(cin), _parse_time_obj(cout)
         ws_all.append([_date.fromisoformat(d), cin_obj, cout_obj, format_user(uid),
                        completed, carried, day_type, "", "", _work_mode(uid, d)])
@@ -979,7 +997,8 @@ def attendance_export_sheets():
                 hrs, day_type = _hours_and_day_type(
                     cin, cout, dstr == today,
                     is_approved_leave=_is_approved_leave_day(uid, dstr),
-                    is_holiday=_is_holiday(dstr))
+                    is_holiday=_is_holiday(dstr),
+                    late_half=_late(uid, dstr)[1])
                 overtime = _overtime_hours(hrs)
                 completed, carried = task_counts.get((uid, dstr), (0, 0))
                 cin_obj, cout_obj = _parse_time_obj(cin), _parse_time_obj(cout)
@@ -1130,6 +1149,7 @@ def attendance_export_sheets():
         row=4, column=1,
         value=(f"Full Day = worked {_FULL_DAY_MIN_HOURS:g}+ hours  |  Half Day = worked under "
                f"{_FULL_DAY_MIN_HOURS:g} hours (but checked in)  |  Leave = no check-in that weekday  |  "
+               "Check-in at 12:00 PM or later is late; from the 3rd late day in a month it is a Half Day  |  "
                "Leave (Approved) = no check-in, covered by an HR-approved leave request "
                "(does not count against Attendance %)  |  "
                "Holiday = public holiday set on the office calendar (no check-in needed, not counted "

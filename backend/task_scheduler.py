@@ -398,6 +398,18 @@ def _run_attendance_notices():
         logger.exception("attendance notices failed")
 
 
+def _run_late_checkins():
+    """Warn anyone who checked in after 12:00 today and tell Noorish (late_rule.py;
+    once per person per day)."""
+    try:
+        import late_rule
+        sent = late_rule.sweep()
+        if sent:
+            logger.info("late check-in warnings: %s", sent)
+    except Exception:
+        logger.exception("late check-in warnings failed")
+
+
 def _run_nightly_group_summary():
     """22:30 IST every day: the day's group summary to Vidit and Kshitij (group_digest.run_nightly)."""
     try:
@@ -593,6 +605,8 @@ def init_scheduler(app):
                           id="nightly_group_summary", replace_existing=True)
         scheduler.add_job(_run_attendance_notices, "interval", minutes=10,
                           id="attendance_notices", replace_existing=True)
+        scheduler.add_job(_run_late_checkins, "interval", minutes=3,
+                          id="late_checkins", replace_existing=True)
         # Data retention -- prunes old rows from tables that have no other
         # cleanup (usage_logs, wa_action_log, wa_call_outbox). Daily is
         # plenty; this isn't reacting to anything time-sensitive.

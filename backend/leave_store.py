@@ -991,6 +991,14 @@ def calendar_days(user_id: str, year: int, month: int) -> dict:
     finally:
         conn.close()
 
+    try:
+        import late_rule  # imported here: late_rule imports this module
+        late = late_rule.late_days(user_id, f"{year:04d}-{month:02d}")
+        late_half = set(late[late_rule.ALLOWED_PER_MONTH:])
+    except Exception:
+        logger.exception("calendar_days: late check-ins unavailable")
+        late, late_half = [], set()
+
     days_in_month = _cal.monthrange(year, month)[1]
     out = {}
     for d in range(1, days_in_month + 1):
@@ -1029,10 +1037,12 @@ def calendar_days(user_id: str, year: int, month: int) -> dict:
         hrs = _hours_worked(cin, cout)
         if hrs is None:
             out[dstr] = {"status": "none", "hours": None}
-        elif hrs >= _FULL_DAY_HOURS:   # 5h = full day, same rule as the Excel export
+        elif hrs >= _FULL_DAY_HOURS and dstr not in late_half:   # 5h = full day, same rule as the Excel export
             out[dstr] = {"status": "full", "hours": hrs}
         else:
             out[dstr] = {"status": "half", "hours": hrs}
+        if dstr in late:
+            out[dstr]["late"] = True
         if rejected:
             out[dstr]["rejected"] = True
         if wfh:
