@@ -65,18 +65,9 @@ CARRIERS = [
 ]
 CARRIERS += ["tasks", "task", "clock in", "clock out", "sign in", "sign out", "status", "tell",
              "good morning", "hello", "hey", "now", "also", "just", "okay", "and", "so"]
-CARRIERS += [   # more ways people open a sentence (Alexa allows 250 intents; keep under that)
-    "brief me", "catch me up", "any update", "any updates", "what about", "how about", "whose",
-    "count", "number of", "show", "display", "bring up", "pull up", "fetch", "can i", "may i",
-    "let me know", "let me", "ask", "notify", "ping", "text", "whatsapp", "email", "schedule",
-    "book", "block", "remember", "note", "note down", "save", "track", "follow up", "chase",
-    "escalate", "flag", "tick", "cross off", "log", "submit", "review", "reopen", "carry over",
-    "extend", "change", "rename", "edit", "assign to", "who all", "is there", "are there",
-    "was", "were", "last", "next", "today", "tomorrow", "yesterday", "this week",
-    # more Hinglish
-    "dikhao", "dikha", "bhej", "bhejo", "karo", "kar do", "laga do", "jodo", "hata do", "likho",
-    "yaad dilao", "koi", "konsa", "kisne", "kisko", "kyun", "kitni", "kaisa", "aur", "ek",
-    "hai kya", "ho gaya", "kab tak", "kaun kaun",
+CARRIERS += [   # Alexa limit: slots + intents <= 350 and each carrier costs 2, so keep CARRIERS <= ~168
+    "brief me", "catch me up", "any update", "what about", "who all", "is there", "are there",
+    "can i", "let me know", "notify", "schedule", "remember", "follow up",
 ]
 try:   # team first names, so "Nupur's tasks" / "Nupur ne checkin kiya" are understood
     import utils as _u
