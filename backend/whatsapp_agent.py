@@ -4793,6 +4793,18 @@ def handle_message(sender: str, text: str, *,
             sys_prompt.append({"type": "text", "text": mem_ctx})
         if channel == "voice":
             sys_prompt.append({"type": "text", "text": _VOICE_NOTE})
+            try:
+                import alexa_ctx
+                _oname = (alexa_ctx.get() or {}).get("office_name")
+                if _oname:
+                    sys_prompt.append({"type": "text", "text": (
+                        f"THIS IS THE SHARED OFFICE DEVICE. You are {_oname}, the office's admin assistant. "
+                        "Whoever is speaking could be any team member or a founder; do NOT assume it is "
+                        f"{identity.get('name', 'the linked person')} and do not address them by that name "
+                        "unless they say who they are. You have full admin access for the team: answer about "
+                        "anyone's tasks, attendance, clients and approvals. Talk like a friendly person, not a robot.")})
+            except Exception:
+                pass
         # In a group, give the model what was just said there (stored by
         # group_memory, no AI cost) so it follows the conversation.
         if in_group:

@@ -58,6 +58,7 @@ CARRIERS = [
     "i'm", "i am", "we need", "please", "let's", "any", "anything", "my", "our", "the",
     "update", "plan", "compare", "suggest", "recommend", "calculate", "translate", "convert",
     "complete", "finish", "done with", "start", "open", "how many", "how much",
+    "this is", "make this", "register this", "stop being",
     # Hinglish (en-IN recognises these when spoken)
     "mere", "meri", "mera", "mujhe", "kya", "kaun", "kab", "kitne", "kitna", "kaise", "kahan",
     "aaj", "kal", "batao", "bata", "abhi", "humara", "hamara", "sab",
@@ -328,7 +329,64 @@ def _after(lines: list, marker: str) -> list:
     return got
 
 
-def _launch_brief(emp: dict, first: str) -> dict | None:
+OFFICE_DEFAULT_NAME = "Arjun"   # the office assistant's name; change with app_settings alexa_office_name
+_REG = re.compile(r"\b(?:this is|make this|set this|register this|use this)\b.*\b(?:as )?(?:the )?office\b", re.I)
+_UNREG = re.compile(r"\b(?:not|stop being|remove|unregister)\b.*\boffice\b", re.I)
+
+
+def _setting(key: str, default: str = "") -> str:
+    try:
+        from db import get_connection
+        conn = get_connection()
+        try:
+            row = conn.execute("SELECT value FROM app_settings WHERE key=?", (key,)).fetchone()
+        finally:
+            conn.close()
+        return row[0] if row and row[0] is not None else default
+    except Exception:
+        return default
+
+
+def _set_setting(key: str, value: str) -> None:
+    from db import get_connection
+    conn = get_connection()
+    try:
+        with conn:
+            conn.execute("INSERT INTO app_settings (key, value) VALUES (?, ?) "
+                         "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, value))
+    finally:
+        conn.close()
+
+
+def _office_devices() -> list:
+    try:
+        v = json.loads(_setting("alexa_office_devices", "[]"))
+        return [str(x) for x in v] if isinstance(v, list) else []
+    except Exception:
+        return []
+
+
+def office_name() -> str:
+    return _setting("alexa_office_name", "").strip() or OFFICE_DEFAULT_NAME
+
+
+def _office_register(emp: dict, text: str, device_id: str) -> dict | None:
+    """A leader says 'this is the office device' to make this Echo the shared
+    admin device (or 'this is not the office device' to undo it)."""
+    if not device_id or not (_REG.search(text or "") or _UNREG.search(text or "")):
+        return None
+    if emp.get("id") not in OFFICE_NAMERS:
+        return _resp("Only a leader can set the office device.", end=True)
+    devs = [d for d in _office_devices() if d != device_id]
+    if _UNREG.search(text or ""):
+        _set_setting("alexa_office_devices", json.dumps(devs))
+        return _resp("Okay, this is no longer the office device.", end=True)
+    _set_setting("alexa_office_devices", json.dumps(devs + [device_id]))
+    return _resp(f"Done. This is now the office device. I'm {office_name()}, the office assistant. "
+                 "Anyone can talk to me here.", reprompt="What do you need?")
+
+
+def _launch_brief(emp: dict, first: str, office: bool = False) -> dict | None:
     """First 'open Lumina' of the day on a weekday: read the person's morning
     dashboard (built in code, no model, so it is instant). The session stays
     open for follow-ups. Later launches just greet. Never raises."""
@@ -338,7 +396,7 @@ def _launch_brief(emp: dict, first: str) -> dict | None:
         from utils import today_ist
         if _dt.now(_tz(_td(hours=5, minutes=30))).weekday() >= 5:
             return None
-        key = f"alexa_brief_{today_ist()}_{emp['id']}"
+        key = f"alexa_brief_{today_ist()}_{'office' if office else emp['id']}"
         conn = get_connection()
         try:
             claimed = conn.execute("INSERT OR IGNORE INTO app_settings (key, value) VALUES (?, '1')",
@@ -349,14 +407,17 @@ def _launch_brief(emp: dict, first: str) -> dict | None:
         if not claimed:
             return None
         import morning_dash
-        text = morning_dash.build(emp)
+        # office device: the founders' overview (no one person's own standup)
+        text = morning_dash.build({"id": "emp001", "name": "team"} if office else emp)
         if not text:
             return None
         speech, short = to_speech(_voice_brief(text) or text)
         if short:
             _send_whatsapp(emp, text)
             speech += " The full dashboard is on your WhatsApp."
-        return _resp(f"Good morning {first}. " + speech + " What next?",
+        hello = (f"Good morning, this is {office_name()}, your office assistant. " if office
+                 else f"Good morning {first}. ")
+        return _resp(hello + speech + " What next?",
                      reprompt="Ask me anything, or say stop.", card=text)
     except Exception:
         logger.exception("alexa: launch brief failed")
@@ -549,6 +610,7 @@ def alexa_webhook():
         b = json.loads((request.get_data(cache=True) or b"{}").decode("utf-8"))
         sysx = (b.get("context") or {}).get("System") or {}
         ctx = {"api_endpoint": sysx.get("apiEndpoint"), "api_token": sysx.get("apiAccessToken"),
+               "device_id": (sysx.get("device") or {}).get("deviceId"),
                "apl": "Alexa.Presentation.APL" in ((sysx.get("device") or {}).get("supportedInterfaces") or {})}
     except Exception:
         pass
@@ -615,10 +677,19 @@ def _alexa_inner():
         return jsonify(_resp(_HOW_TO_LINK, reprompt="Say: code, and the six digits."))
 
     first = str(emp.get("name") or "").split(" ")[0] or "there"
+    device_id = ((((body.get("context") or {}).get("System") or {}).get("device") or {}).get("deviceId")) or ""
+    office = bool(device_id) and device_id in _office_devices() and emp.get("id") in OFFICE_NAMERS
+    if office:
+        c = alexa_ctx.get()
+        if c is not None:
+            c["office_name"] = office_name()
     if rtype == "LaunchRequest":
-        brief = _launch_brief(emp, first)
+        brief = _launch_brief(emp, first, office=office)
         if brief:
             return jsonify(brief)
+        if office:
+            return jsonify(_resp(f"Hi, {office_name()} here. What do you need?",
+                                 reprompt="Ask me anything about the office."))
         return jsonify(_resp(f"Hi {first}, what do you need?",
                              reprompt="You can say: what are my tasks, or ask me anything."))
     if rtype != "IntentRequest":
@@ -641,6 +712,9 @@ def _alexa_inner():
         text = f"{_INTENT_PREFIX[intent]} {heard}".strip()
         if _ANSWER_Q.search(text) and alexa_link.get_pending(emp["id"]):
             return jsonify(_collect(emp))
+        reg = _office_register(emp, text, device_id)
+        if reg is not None:
+            return jsonify(reg)
         att = _office_attendance(emp, text)
         if att is not None:
             return jsonify(att)
