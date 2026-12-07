@@ -119,6 +119,7 @@ def to_speech(text: str) -> tuple[str, bool]:
     as short sentences and caps the length."""
     t = str(text or "")
     t = t.replace("✅", " done: ").replace("❌", " not done: ").replace("❗", "")
+    t = re.sub(r"\s*\(carried over from [^)]*\)", "", t)   # written-list detail, noise when spoken
     t = _URL.sub("a link", t)
     t = _EMOJI.sub("", t)
     t = re.sub(r"[*_~`#>]", "", t)
