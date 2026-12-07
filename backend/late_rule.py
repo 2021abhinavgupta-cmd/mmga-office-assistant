@@ -113,9 +113,14 @@ def _label(day: str) -> str:
 def message(user_id: str, day: str, info: dict) -> str:
     month = date.fromisoformat(day).strftime("%B")
     head = f"You checked in at {_clock(info['checkin'])} on {_label(day)}, after the 12:00 PM cutoff."
-    if info["number"] <= ALLOWED_PER_MONTH:
+    if info["number"] < ALLOWED_PER_MONTH:
         what = (f"This is late day {info['number']} of {ALLOWED_PER_MONTH} allowed in {month}. "
-                "After that, each late day is marked as a half day.")
+                f"Warning: if you check in after 12:00 PM again this month, that day will be marked "
+                "as a half day.")
+    elif info["number"] == ALLOWED_PER_MONTH:
+        what = (f"This is late day {info['number']} of {ALLOWED_PER_MONTH} allowed in {month}, "
+                "so your allowance is now used up. Warning: from now on, every late check-in "
+                "this month is marked as a half day.")
     else:
         what = (f"Your {ALLOWED_PER_MONTH} late days for {month} are used up, "
                 "so this day is marked as a half day.")
@@ -123,12 +128,20 @@ def message(user_id: str, day: str, info: dict) -> str:
     return f"{head}\n{what}\nIf this is wrong or there was a reason, please contact {contact}."
 
 
-def _hr_message(name: str, day: str, info: dict) -> str:
+def _hr_message(name: str, day: str, info: dict, user_id: str = "") -> str:
     month = date.fromisoformat(day).strftime("%B")
     head = f"{name} checked in at {_clock(info['checkin'])} on {_label(day)}."
-    if info["number"] <= ALLOWED_PER_MONTH:
-        return f"{head}\nLate day {info['number']} of {ALLOWED_PER_MONTH} in {month} (warning only)."
-    return f"{head}\nLate day {info['number']} in {month}: marked as a half day."
+    n = info["number"]
+    times = f"{n} time{'s' if n != 1 else ''}"
+    if n <= ALLOWED_PER_MONTH:
+        out = f"{head}\nLate {times} in {month} so far (warning only, {ALLOWED_PER_MONTH} allowed)."
+    else:
+        out = (f"{head}\nLate {times} in {month} so far: this day is marked as a half day "
+               f"({n - ALLOWED_PER_MONTH} half day{'s' if n - ALLOWED_PER_MONTH != 1 else ''} this month).")
+    if user_id and n > 1:
+        dates = late_days(user_id, day[:7])
+        out += "\nLate days: " + ", ".join(_label(d) for d in dates)
+    return out
 
 
 def notify(user_id: str, day: str) -> bool:
@@ -156,7 +169,7 @@ def notify(user_id: str, day: str) -> bool:
             wa_outbox.enqueue(jid, "*Late check-in warning*\n\n" + message(user_id, day, info))
         # Noorish's own late days go to the founders
         to_tell = sorted(EXEMPT_IDS) if user_id == leave_store.HR_ID else [leave_store.HR_ID]
-        text = "*Late check-in*\n\n" + _hr_message(person.get("name") or user_id, day, info)
+        text = "*Late check-in*\n\n" + _hr_message(person.get("name") or user_id, day, info, user_id)
         for boss in to_tell:
             boss_jid = wa_outbox.wa_jid(people.get(boss, {}).get("whatsapp", ""))
             if boss_jid:

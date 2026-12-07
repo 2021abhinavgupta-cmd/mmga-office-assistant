@@ -1,4 +1,4 @@
-"""Check in before 12:00 on working days: two late days a month are warnings, the
+﻿"""Check in before 12:00 on working days: two late days a month are warnings, the
 third onwards is a half day; the person and Noorish are told; leave is ignored."""
 import os
 import sys
@@ -58,7 +58,7 @@ def to(uid):
     return [t for j, t in SENT if j == jid]
 
 
-# ── what counts as late ──
+# â”€â”€ what counts as late â”€â”€
 attend("emp002", "2026-12-07", "13:00:00")   # before the rule started
 attend("emp002", "2026-12-08", "11:59:59")   # in time
 attend("emp002", "2026-12-09", "12:00:00")   # late 1
@@ -84,11 +84,11 @@ assert lr.half_days("emp002", "2027-01") == set()          # the count restarts 
 attend("emp001", "2026-12-09", "15:00:00")
 assert lr.late_days("emp001", "2026-12") == []             # founders are exempt
 
-# ── telling the person and Noorish, once ──
+# â”€â”€ telling the person and Noorish, once â”€â”€
 assert lr.notify("emp002", "2026-12-09") is True
 assert lr.notify("emp002", "2026-12-09") is False          # once per day
 assert len(to("emp002")) == 1 and "late day 1 of 2" in to("emp002")[0] and "12:00 PM" in to("emp002")[0]
-assert len(to("emp009")) == 1 and "Nupur" in to("emp009")[0] and "1 of 2" in to("emp009")[0]
+assert len(to("emp009")) == 1 and "Nupur" in to("emp009")[0] and "Late 1 time" in to("emp009")[0]
 SENT.clear()
 assert lr.notify("emp002", "2026-12-11") is True
 assert "half day" in to("emp002")[0] and "half day" in to("emp009")[0]
@@ -110,7 +110,7 @@ assert lr.sweep("2026-12-09") == 1 and len(to("emp006")) == 1
 assert lr.sweep("2026-12-09") == 0
 SENT.clear()
 
-# ── in-app warning card ──
+# â”€â”€ in-app warning card â”€â”€
 cards = lr.pending_for("emp002", "2026-12-11")
 assert [c["day"] for c in cards] == ["2026-12-09", "2026-12-11"], cards
 assert cards[0]["seen_url"] == f"/api/late-notices/{cards[0]['id']}/seen"
@@ -121,7 +121,7 @@ attend("emp002", "2026-12-11", "10:00:00")                  # HR corrected the t
 assert lr.pending_for("emp002", "2026-12-11") == []
 attend("emp002", "2026-12-11", "14:00:00")
 
-# ── half day shows in the calendar and the Excel rules ──
+# â”€â”€ half day shows in the calendar and the Excel rules â”€â”€
 days = leave_store.calendar_days("emp002", 2026, 12)
 assert days["2026-12-11"]["status"] == "half" and days["2026-12-11"]["late"] is True
 assert days["2026-12-09"]["status"] == "full" and days["2026-12-09"]["late"] is True
