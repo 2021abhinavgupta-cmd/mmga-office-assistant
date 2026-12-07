@@ -868,7 +868,8 @@ def _fields_to_row(task_id: str, fields: dict) -> list:
 # every date in it was DD/MM/YYYY or DD/Month/YYYY, not ISO. Best-effort:
 # an unparseable date is dropped (empty string) rather than sent through
 # raw, so one bad date doesn't sink the entire row's creation.
-_DATE_INPUT_FORMATS = ["%d/%m/%Y", "%d/%B/%Y", "%d-%m-%Y", "%d-%B-%Y", "%d/%b/%Y", "%d-%b-%Y", "%Y/%m/%d"]
+_DATE_INPUT_FORMATS = ["%d/%m/%Y", "%d/%B/%Y", "%d-%m-%Y", "%d-%B-%Y", "%d/%b/%Y", "%d-%b-%Y", "%Y/%m/%d",
+                       "%d %B %Y", "%d %b %Y"]
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
