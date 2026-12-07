@@ -172,18 +172,6 @@ def to_speech(text: str) -> tuple[str, bool]:
     as short sentences and caps the length."""
     t = str(text or "")
     dropped_old = False
-    if "(carried over from" in t:   # spoken answers give today's fresh items only, not old rollovers
-        keep = []
-        for l in t.splitlines():
-            if "(carried over from" in l:
-                dropped_old = True
-            else:
-                keep.append(l)
-        t = "\n".join(keep)
-        d = t.count("✅")
-        n = d + t.count("❌")
-        t = re.sub(r"\d+ done and \d+ to go", f"{d} done and {n - d} to go", t)
-        t += "\nThe older carried over tasks are on WhatsApp."
     t = t.replace("✅", " done: ").replace("❌", " not done: ").replace("❗", "")
     t = re.sub(r"\s*\(carried over from [^)]*\)", "", t)   # written-list detail, noise when spoken
     t = _URL.sub("a link", t)
