@@ -1077,12 +1077,98 @@ def _client_status_q(text: str) -> bool:
                 and _named_client(text))
 
 
+_LEAD_FILLER = re.compile(
+    r"^(?:(?:hey|hi|hello|ok|okay|so|and|also|just|now|then|well|please|pls|kindly|"
+    r"can you|could you|would you|will you|can u|could u|do you know|i want to know|i need to know|"
+    r"i'?d like to know|i wanna know|let me know|tell me|show me|give me|get me)[\s,]+)+"
+    r"(?=(?:what|who|how|when|where|which|if|whether|why|any|anything|my|the|all|everyone|"
+    r"everybody|is|are|did|does|has|have)\b)", re.I)
+_TRAIL_FILLER = re.compile(r"[\s,]+(?:please|pls|thanks|thank you|for me|right now|quickly|once)[\s.!?]*$", re.I)
+
+
+def _strip_fillers(text: str) -> str:
+    """'can you please tell me who has logged in today, thanks' -> 'who has logged in today'.
+    Only politeness / lead-in words are dropped; the question itself is untouched."""
+    t = (text or "").strip()
+    t = _LEAD_FILLER.sub("", t)
+    t = _TRAIL_FILLER.sub("", t)
+    return t.strip() or (text or "").strip()
+
+
+def _first_names() -> list:
+    try:
+        return sorted({str(e.get("name", "")).split(" ")[0].strip().lower()
+                       for e in _active_employees() if str(e.get("name", "")).strip()}, key=len, reverse=True)
+    except Exception:
+        return []
+
+
+_Q_START = re.compile(r"^(?:what|what's|whats|which|who|who's|whos|show|list|any|anything|are there|is there|"
+                      r"how many|how much|how's|hows|do we have|we have|is|are|has|have|did|kya|kaun|kitne|batao|bata)\b", re.I)
+
+
+def _fast_more(text: str):
+    """Plain questions answered straight from a tool (fast, no model): blocked, approvals, overdue,
+    going live / content calendar, who is on leave, leave requests / balance, a teammate's tasks,
+    the whole team's standup. None when it isn't one of these (or a client/person makes it specific)."""
+    t = re.sub(r"[?!.]+$", "", text.strip().lower())
+    if len(t.split()) > 14:
+        return None
+    names = _first_names()
+    nm = next((n for n in names if re.search(r"(?<![a-z])" + re.escape(n) + r"(?:'s|s)?(?![a-z])", t)), None)
+    named_client = _named_client(text) if _client_names() else None
+    # a teammate's tasks
+    if nm:
+        if re.search(r"\b(tasks?|standup|stand-up|to-?dos?|list|work|ke tasks?|ka kaam)\b", t) \
+                or re.search(r"\b(working on|doing|up to|finished|completed|done)\b", t):
+            if not re.search(r"\b(mark|add|assign|move|delay|reschedule|remind|check|tell|send|message|approve|reject|"
+                             r"leave|login|logged|log in|came|late|attendance)\b", t):
+                return "get_teammate_tasks", {"name": nm}
+        return None
+    if named_client:
+        return None
+    if not _Q_START.match(t) and not re.match(r"^(?:the\s+|my\s+)?(?:blockers?|overdue(?: tasks?)?|content calendar|"
+                                              r"post schedule|pending approvals?|leave requests?|leave balance|"
+                                              r"team standup)$", t):
+        return None
+    if re.search(r"\b(blocked|stuck|blockers?|blocking)\b", t):
+        return "get_management_view", {"view": "blocked"}
+    if re.search(r"\b(approvals?|awaiting review|waiting for review|to review|need(?:s)? review)\b", t) \
+            and not re.search(r"\b(approve|reject)\b", t):
+        return "get_pending_approvals", {}
+    if re.search(r"\b(overdue|behind schedule|missed deadlines?|past due)\b", t):
+        return "get_task_schedule", {"when": "overdue"}
+    if re.search(r"\b(going live|go live|going out|go out|posting|content calendar|post schedule|"
+                 r"posts? (?:today|tomorrow|this week|next)|scheduled posts?|coming up|lined up)\b", t):
+        days = 2 if "tomorrow" in t else 1 if re.search(r"\btoday\b", t) else 14 if "next week" in t else 7
+        return "get_content_calendar", {"days": days}
+    if re.search(r"\b(leave requests?|applied for leave|pending leave|leave applications?)\b", t):
+        return "get_pending_leave", {}
+    if re.search(r"\b(leave balance|leaves? left|leave days?|how many leaves?|how much leave|days off|comp-?off)\b", t):
+        return "get_leave_balance", {}
+    if re.search(r"\b(on leave|off today|not coming|taking leave|is off|are off|on holiday)\b", t) \
+            or re.search(r"^who(?:'s| is| are)? (?:off|absent|on leave)\b", t):
+        return "get_attendance", {"date": "today"}
+    if re.search(r"\b(team|everyone|everybody|all)\b.*\b(doing|working on|tasks?|standup|stand-up)\b", t) \
+            or re.search(r"\bwho(?:'s| is)? working on what\b", t) or t in ("team standup", "the team standup"):
+        return "get_team_standup", {}
+    return None
+
+
 def _fast_standup_command(text: str):
     """(tool, args) for the plain standup commands that don't need the model:
     add X to my standup, show my tasks, mark X done. None otherwise. Anything
     naming a date or another person is left to the model."""
     if not text or len(text) > 320 or "\n" in text.strip():
         return None
+    text = _strip_fillers(text)
+    try:
+        more = _fast_more(text)
+    except Exception:
+        logger.debug("whatsapp_agent: fast_more failed", exc_info=True)
+        more = None
+    if more:
+        return more
     try:
         att = _fast_attendance(text.strip())
     except Exception:
@@ -2847,7 +2933,7 @@ def _run_tool(name: str, tool_input: dict, identity: dict,
         if name == "get_pending_leave" and kind == "employee":
             import leave_store
             import mailer
-            viewer = identity["id"] in leave_store.VIEWER_IDS
+            viewer = identity["id"] in leave_store.VIEWER_IDS or identity["id"] == "office"   # office Echo: view only
             if identity["id"] not in leave_store.APPROVER_IDS and not viewer:
                 return "Only Noorish, Vidit, Kshitij and Abhinav can see leave requests waiting for a decision."
             rows = leave_store.list_pending(None if viewer else identity["id"])
@@ -4743,7 +4829,8 @@ def handle_message(sender: str, text: str, *,
                         "Please ask me again.")
         fast = _fast_standup_command((text or "").strip())
         if fast and identity.get("id") == "office" and fast[0] in (
-                "update_standup_task", "add_standup_task", "get_my_tasks", "get_my_dashboard"):
+                "update_standup_task", "add_standup_task", "get_my_tasks", "get_my_dashboard",
+                "get_leave_balance"):
             fast = None   # the office profile has no standup of its own: let the model ask whose
         _fctx =sender if not in_group else f"{sender}|{_norm_group(group_id)}"
         if not fast and _DETAIL_Q.match((text or "").strip()):
