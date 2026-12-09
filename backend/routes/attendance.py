@@ -856,9 +856,9 @@ def attendance_export_sheets():
         """(is this a late check-in, does it make the day a half day)."""
         key = (uid, dstr[:7])
         if key not in late_cache:
-            late_cache[key] = late_rule.late_days(*key)
-        days = late_cache[key]
-        return dstr in days, dstr in days[late_rule.ALLOWED_PER_MONTH:]
+            late_cache[key] = (late_rule.late_days(*key), late_rule.half_days(*key))
+        days, half = late_cache[key]
+        return dstr in days, dstr in half
 
     def _work_mode(uid, dstr):
         slot = cal_by_day.get(dstr) or {}

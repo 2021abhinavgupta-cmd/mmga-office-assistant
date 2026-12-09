@@ -1041,7 +1041,7 @@ def calendar_days(user_id: str, year: int, month: int) -> dict:
     try:
         import late_rule  # imported here: late_rule imports this module
         late = late_rule.late_days(user_id, f"{year:04d}-{month:02d}")
-        late_half = set(late[late_rule.ALLOWED_PER_MONTH:])
+        late_half = late_rule.half_days(user_id, f"{year:04d}-{month:02d}")
     except Exception:
         logger.exception("calendar_days: late check-ins unavailable")
         late, late_half = [], set()

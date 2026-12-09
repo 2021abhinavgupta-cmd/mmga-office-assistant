@@ -1,7 +1,8 @@
-"""Check in before 12:00 on working days (owner rule, 2026-12-07).
+"""Arrival windows on working days (owner rule, 2026-12-07, corrected 2026-12-09).
 
-The first two late days in a calendar month are warnings; from the third, the
-day is marked as a half day. The person is warned (Lumina card + WhatsApp) and
+By 11:30 AM: on time. 11:30 AM to 12:00 PM: late; the first two such arrivals in a
+calendar month are free (warning only), from the third the day is a half day.
+12:00 PM or later: a half day straight away. The person is warned (Lumina card + WhatsApp) and
 Noorish is told. Weekends, public holidays and days covered by approved or
 still-pending leave never count; a work-from-home day does. The two founders are
 exempt.
@@ -20,7 +21,8 @@ import leave_store
 
 logger = logging.getLogger(__name__)
 
-CUTOFF = "12:00:00"
+LATE_FROM = "11:30:00"                # 11:30-12:00 is late and uses the free allowance
+CUTOFF = "12:00:00"                   # 12:00 or later is a half day straight away
 ALLOWED_PER_MONTH = 2
 START_DATE = "2026-12-08"             # nothing before the rule was announced counts
 EXEMPT_IDS = {"emp001", "emp004"}     # Vidit, Kshitij
@@ -72,23 +74,37 @@ def _leave_windows(user_id: str) -> list:
         conn.close()
 
 
-def late_days(user_id: str, month: str) -> list:
-    """Sorted late dates for one person in 'YYYY-MM'."""
+def _flagged(user_id: str, month: str) -> dict:
+    """{day: check-in time} for every counted check-in at 11:30 or later."""
     if user_id in EXEMPT_IDS:
-        return []
-    late = sorted(d for d, cin in _checkins(user_id, month).items()
-                  if d >= START_DATE and cin >= CUTOFF and date.fromisoformat(d).weekday() < 5)
+        return {}
+    cins = _checkins(user_id, month)
+    late = sorted(d for d, cin in cins.items()
+                  if d >= START_DATE and cin >= LATE_FROM and date.fromisoformat(d).weekday() < 5)
     if not late:
-        return []
+        return {}
     holidays = leave_store._holiday_dates(late[0], late[-1])
     away = _leave_windows(user_id)
-    return [d for d in late
-            if d not in holidays and not any(s <= d <= e for s, e in away)]
+    return {d: cins[d] for d in late
+            if d not in holidays and not any(s <= d <= e for s, e in away)}
+
+
+def late_days(user_id: str, month: str) -> list:
+    """Sorted dates with a check-in at 11:30 or later (late or after-noon)."""
+    return sorted(_flagged(user_id, month))
+
+
+def _window_days(user_id: str, month: str) -> list:
+    """Late days in the 11:30-12:00 window: the ones that use the free allowance."""
+    return [d for d, cin in sorted(_flagged(user_id, month).items()) if cin < CUTOFF]
 
 
 def half_days(user_id: str, month: str) -> set:
-    """Late dates beyond the monthly allowance."""
-    return set(late_days(user_id, month)[ALLOWED_PER_MONTH:])
+    """Days counted as a half day: any check-in at 12:00 or later, plus 11:30-12:00
+    arrivals beyond the monthly allowance."""
+    flagged = _flagged(user_id, month)
+    window = [d for d, cin in sorted(flagged.items()) if cin < CUTOFF]
+    return {d for d, cin in flagged.items() if cin >= CUTOFF} | set(window[ALLOWED_PER_MONTH:])
 
 
 def _clock(value: str) -> str:
@@ -99,10 +115,14 @@ def _clock(value: str) -> str:
 def _info(user_id: str, day: str) -> dict | None:
     """{number, checkin} if `day` is a late day for this person, else None."""
     month = day[:7]
-    late = late_days(user_id, month)
-    if day not in late:
+    flagged = _flagged(user_id, month)
+    if day not in flagged:
         return None
-    return {"number": late.index(day) + 1, "checkin": _checkins(user_id, month)[day]}
+    cin = flagged[day]
+    if cin >= CUTOFF:
+        return {"number": 0, "checkin": cin, "after_noon": True}
+    return {"number": _window_days(user_id, month).index(day) + 1, "checkin": cin,
+            "after_noon": False}
 
 
 def _label(day: str) -> str:
@@ -112,17 +132,21 @@ def _label(day: str) -> str:
 
 def message(user_id: str, day: str, info: dict) -> str:
     month = date.fromisoformat(day).strftime("%B")
-    head = f"You checked in at {_clock(info['checkin'])} on {_label(day)}, after the 12:00 PM cutoff."
-    if info["number"] < ALLOWED_PER_MONTH:
-        what = (f"This is late day {info['number']} of {ALLOWED_PER_MONTH} allowed in {month}. "
-                f"Warning: if you check in after 12:00 PM again this month, that day will be marked "
-                "as a half day.")
+    if info.get("after_noon"):
+        head = f"You checked in at {_clock(info['checkin'])} on {_label(day)}, after 12:00 PM."
+        what = "Check-ins after 12:00 PM are counted as a half day, so this day is marked as a half day."
+    elif info["number"] < ALLOWED_PER_MONTH:
+        head = f"You checked in at {_clock(info['checkin'])} on {_label(day)}, after 11:30 AM."
+        what = (f"This is late arrival {info['number']} of {ALLOWED_PER_MONTH} free ones in {month}. "
+                "Warning: once they are used up, a check-in after 11:30 AM is marked as a half day.")
     elif info["number"] == ALLOWED_PER_MONTH:
-        what = (f"This is late day {info['number']} of {ALLOWED_PER_MONTH} allowed in {month}, "
-                "so your allowance is now used up. Warning: from now on, every late check-in "
-                "this month is marked as a half day.")
+        head = f"You checked in at {_clock(info['checkin'])} on {_label(day)}, after 11:30 AM."
+        what = (f"This is late arrival {info['number']} of {ALLOWED_PER_MONTH} free ones in {month}, "
+                "so your free late arrivals are now used up. Warning: from now on, a check-in "
+                "after 11:30 AM this month is marked as a half day.")
     else:
-        what = (f"Your {ALLOWED_PER_MONTH} late days for {month} are used up, "
+        head = f"You checked in at {_clock(info['checkin'])} on {_label(day)}, after 11:30 AM."
+        what = (f"Your {ALLOWED_PER_MONTH} free late arrivals for {month} are used up, "
                 "so this day is marked as a half day.")
     contact = "Vidit or Kshitij" if user_id == leave_store.HR_ID else "Noorish"
     return f"{head}\n{what}\nIf this is wrong or there was a reason, please contact {contact}."
@@ -132,15 +156,17 @@ def _hr_message(name: str, day: str, info: dict, user_id: str = "") -> str:
     month = date.fromisoformat(day).strftime("%B")
     head = f"{name} checked in at {_clock(info['checkin'])} on {_label(day)}."
     n = info["number"]
-    times = f"{n} time{'s' if n != 1 else ''}"
-    if n <= ALLOWED_PER_MONTH:
-        out = f"{head}\nLate {times} in {month} so far (warning only, {ALLOWED_PER_MONTH} allowed)."
+    if info.get("after_noon"):
+        out = f"{head}\nAfter 12:00 PM: marked as a half day."
+    elif n <= ALLOWED_PER_MONTH:
+        out = (f"{head}\nLate arrival {n} of {ALLOWED_PER_MONTH} free ones in {month} "
+               "(11:30 AM to 12:00 PM, warning only).")
     else:
-        out = (f"{head}\nLate {times} in {month} so far: this day is marked as a half day "
-               f"({n - ALLOWED_PER_MONTH} half day{'s' if n - ALLOWED_PER_MONTH != 1 else ''} this month).")
-    if user_id and n > 1:
+        out = f"{head}\nFree late arrivals for {month} are used up: this day is marked as a half day."
+    if user_id:
         dates = late_days(user_id, day[:7])
-        out += "\nLate days: " + ", ".join(_label(d) for d in dates)
+        if len(dates) > 1:
+            out += "\nLate days: " + ", ".join(_label(d) for d in dates)
     return out
 
 

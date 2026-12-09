@@ -60,10 +60,10 @@ def to(uid):
 
 # â”€â”€ what counts as late â”€â”€
 attend("emp002", "2026-12-07", "13:00:00")   # before the rule started
-attend("emp002", "2026-12-08", "11:59:59")   # in time
-attend("emp002", "2026-12-09", "12:00:00")   # late 1
-attend("emp002", "2026-12-10", "12:30:00")   # late 2
-attend("emp002", "2026-12-11", "14:00:00")   # late 3 -> half day
+attend("emp002", "2026-12-08", "11:29:59")   # in time
+attend("emp002", "2026-12-09", "11:30:00")   # late 1
+attend("emp002", "2026-12-10", "11:45:00")   # late 2
+attend("emp002", "2026-12-11", "11:50:00")   # late 3 -> half day
 attend("emp002", "2026-12-12", "14:00:00")   # Saturday
 q("INSERT INTO office_calendar (kind,title,start_date,end_date) VALUES ('holiday','H','2026-12-14','2026-12-14')")
 attend("emp002", "2026-12-14", "14:00:00")   # public holiday
@@ -87,8 +87,8 @@ assert lr.late_days("emp001", "2026-12") == []             # founders are exempt
 # â”€â”€ telling the person and Noorish, once â”€â”€
 assert lr.notify("emp002", "2026-12-09") is True
 assert lr.notify("emp002", "2026-12-09") is False          # once per day
-assert len(to("emp002")) == 1 and "late day 1 of 2" in to("emp002")[0] and "12:00 PM" in to("emp002")[0]
-assert len(to("emp009")) == 1 and "Nupur" in to("emp009")[0] and "Late 1 time" in to("emp009")[0]
+assert len(to("emp002")) == 1 and "late arrival 1 of 2" in to("emp002")[0] and "11:30 AM" in to("emp002")[0]
+assert len(to("emp009")) == 1 and "Nupur" in to("emp009")[0] and "Late arrival 1 of 2" in to("emp009")[0]
 SENT.clear()
 assert lr.notify("emp002", "2026-12-11") is True
 assert "half day" in to("emp002")[0] and "half day" in to("emp009")[0]
@@ -119,7 +119,7 @@ assert lr.dismiss("emp002", cards[0]["id"]) is True
 assert [c["day"] for c in lr.pending_for("emp002", "2026-12-11")] == ["2026-12-11"]
 attend("emp002", "2026-12-11", "10:00:00")                  # HR corrected the time
 assert lr.pending_for("emp002", "2026-12-11") == []
-attend("emp002", "2026-12-11", "14:00:00")
+attend("emp002", "2026-12-11", "11:50:00")
 
 # â”€â”€ half day shows in the calendar and the Excel rules â”€â”€
 days = leave_store.calendar_days("emp002", 2026, 12)
