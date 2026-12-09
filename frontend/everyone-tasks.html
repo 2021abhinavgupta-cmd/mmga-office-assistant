@@ -52,11 +52,11 @@
     .tools{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
     .legend{display:flex;gap:16px;font-size:.78rem;color:var(--muted);align-items:center}
     .legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
-    .search{display:flex;align-items:center;gap:10px;min-width:260px;padding:0 18px;height:42px;border-radius:100px;
-      background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 2px 8px rgba(0,0,0,.3)}
-    .search svg{color:#fff;flex-shrink:0}
-    .search input{flex:1;background:transparent;border:0;outline:0;color:#fff;font-family:inherit;font-size:.9rem;min-width:0}
-    .search input::placeholder{color:#d8d8e6}
+    .datepick{position:relative}
+    .datebtn{display:inline-flex;align-items:center;gap:10px;height:42px;padding:0 18px;border-radius:100px;cursor:pointer;color:#fff;font-family:inherit;font-size:.9rem;font-weight:600;
+      background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
+    .datebtn:hover{border-color:var(--acc)}
+    #date-input{position:absolute;left:0;bottom:0;width:100%;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
 
     .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;align-items:stretch}
     @media(max-width:1250px){.grid{grid-template-columns:repeat(3,1fr)}}
@@ -123,10 +123,13 @@
           <span><i style="background:#fff"></i>Today</span>
           <span><s>Done</s></span>
         </div>
-        <label class="search">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-          <input id="search" type="text" placeholder="Search by name..." autocomplete="off"/>
-        </label>
+        <div class="datepick">
+          <button type="button" class="datebtn" id="date-btn" title="Pick a date" onclick="openPicker()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+            <span id="date-label">Today</span>
+          </button>
+          <input id="date-input" type="date" lang="en-GB" tabindex="-1" aria-hidden="true"/>
+        </div>
       </div>
     </div>
     <div class="grid" id="grid"><div class="none">Loading&hellip;</div></div>
@@ -192,11 +195,25 @@ function cardHtml(p){
 }
 
 function render(){
-  const q = (document.getElementById("search").value || "").trim().toLowerCase();
-  const list = people.filter(p => !q || (p.name || "").toLowerCase().includes(q));
-  document.getElementById("grid").innerHTML = list.length
-    ? list.map(cardHtml).join("")
-    : `<div class="none">No one matches &ldquo;${esc(q)}&rdquo;.</div>`;
+  document.getElementById("grid").innerHTML = people.length
+    ? people.map(cardHtml).join("")
+    : `<div class="none">No one to show.</div>`;
+}
+
+let selDate = "";   // "" = today
+function openPicker(){
+  const inp = document.getElementById("date-input");
+  if (!inp.value) inp.value = selDate || new Date().toLocaleDateString("en-CA");
+  try { inp.showPicker(); } catch (e) { inp.focus(); inp.click(); }
+}
+function setDate(v){
+  const todayStr = new Date().toLocaleDateString("en-CA");
+  selDate = (!v || v === todayStr) ? "" : v;
+  document.getElementById("date-label").textContent = selDate
+    ? new Date(selDate + "T00:00:00").toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"})
+    : "Today";
+  for (const k in pageOf) delete pageOf[k];
+  load();
 }
 
 function turn(uid, d){
@@ -211,8 +228,8 @@ async function load(){
   try {
     if (!window.EMPLOYEES || !window.EMPLOYEES.length) await loadEmployees();
     const [sr, ar] = await Promise.all([
-      fetch(`${API}/api/standup/today`).then(r => r.json()),
-      fetch(`${API}/api/attendance/today`).then(r => r.json()).catch(() => ({records: []}))
+      fetch(`${API}/api/standup/today${selDate ? "?date=" + selDate : ""}`).then(r => r.json()),
+      fetch(`${API}/api/attendance/today${selDate ? "?date=" + selDate : ""}`).then(r => r.json()).catch(() => ({records: []}))
     ]);
     const today = sr.date || new Date().toISOString().slice(0, 10);
     const att = new Map((ar.records || []).map(r => [r.user_id, r]));
@@ -239,7 +256,7 @@ async function load(){
   }
 }
 
-document.getElementById("search").addEventListener("input", render);
+document.getElementById("date-input").addEventListener("change", e => setDate(e.target.value));
 (function greet(){
   const h = new Date().getHours();
   const g = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
