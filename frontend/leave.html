@@ -231,6 +231,7 @@ async function loadBalance(){
       <div class="balance-item" style="cursor:pointer" title="Click to see where leave was used" onclick="toggleUsed()"><div class="num">${d.used}</div><div class="lbl">Used (${leaveDate(d.period_start)} to ${leaveDate(d.period_end)}) &#9662;</div></div>
       <div class="balance-item"><div class="num">${d.comp_earned}</div><div class="lbl">Comp-Off Earned</div></div>
       <div class="balance-item"><div class="num">${d.base}</div><div class="lbl">Base Pool</div></div>
+      <div class="balance-item" title="Approved work-from-home days (cost no leave)"><div class="num">${d.wfh_days || 0}</div><div class="lbl">WFH Taken</div></div>
       <div class="balance-item">
         <div class="num">${fmtHM(otHours)}</div>
         <div class="lbl">OT Hours Pending</div>

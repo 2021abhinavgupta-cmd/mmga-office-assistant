@@ -943,6 +943,18 @@ def get_balance(user_id: str, year: int | None = None,
         used += LATE_HALF_DEDUCTION * len(late_half)
         details.sort(key=lambda x: x["start"])
 
+        # Work-from-home days taken (cost no leave): approved wfh weekdays, no holidays.
+        wfh_days = 0.0
+        for r in rows:
+            if (r[2] or "full") != "wfh":
+                continue
+            d = max(_date.fromisoformat(r[0]), _date.fromisoformat(y_start))
+            e = min(_date.fromisoformat(r[1]), _date.fromisoformat(y_end))
+            while d <= e:
+                if d.weekday() < 5 and d.isoformat() not in hol:
+                    wfh_days += 1
+                d += timedelta(days=1)
+
         try:
             comp_rows = conn.execute(
                 "SELECT days FROM comp_off_ledger WHERE user_id=? "
@@ -969,7 +981,7 @@ def get_balance(user_id: str, year: int | None = None,
     return {"base": ANNUAL_BASE_DAYS, "comp_earned": round(comp_earned, 2),
             "used": round(used, 2), "remaining": round(remaining, 2),
             "year": int(y_start[:4]), "period_start": y_start, "period_end": y_end,
-            "details": details,
+            "details": details, "wfh_days": wfh_days,
             "ot_pending_hours": ot_pending_hours,
             "ot_conversion_hours": OT_CONVERSION_HOURS,
             "ot_expiry_months": OT_EXPIRY_MONTHS}
