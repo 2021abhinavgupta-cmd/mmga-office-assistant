@@ -3675,17 +3675,24 @@ def _run_tool(name: str, tool_input: dict, identity: dict,
 
         if name == "set_attendance" and kind == "employee":
             action = str((tool_input or {}).get("action", "")).strip().lower()
+            _lat = _lng = None
+            try:
+                import alexa_ctx as _ac
+                if _ac.get() is not None:      # spoken via Alexa: default office location
+                    _lat, _lng = _ac.DEFAULT_LOCATION
+            except Exception:
+                pass
             try:
                 if action.startswith("in") or action in ("here", "arrive", "start"):
                     from routes.attendance import _attendance_checkin
-                    _attendance_checkin(identity["id"])
+                    _attendance_checkin(identity["id"], _lat, _lng)
                     return "Checked you in for today."
                 if action.startswith("out") or action in ("leave", "leaving", "done", "bye"):
                     from routes.attendance import _attendance_checkout, missing_blockers, blockers_message
                     _missing = missing_blockers(identity["id"])
                     if _missing:
                         return "Not checked out. " + blockers_message(_missing) + ". Tell me the blocker for each (or 'no blocker: <reason>') and I'll add it."
-                    _attendance_checkout(identity["id"])
+                    _attendance_checkout(identity["id"], _lat, _lng)
                     from routes.attendance import notify_checkout
                     notify_checkout(identity["id"])
                     return "Checked you out. See you tomorrow."

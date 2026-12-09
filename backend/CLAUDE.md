@@ -1,0 +1,2 @@
+
+216. **Alexa check-in/out records a default location -- 2026-12-09 (owner).** Every check-in and check-out made by voice stores lat 19.099910187831483, lng 72.91663062883585 (`alexa_ctx.DEFAULT_LOCATION`): the office Echo path (`routes/alexa.py::_office_attendance`) and the personal `set_attendance` tool when `alexa_ctx.get()` is set (only true on Alexa requests). WhatsApp, web and dashboard check-ins are unchanged. Checked with mocked attendance functions (no location without Alexa ctx, default with it); not tried on a real Echo.

@@ -26,6 +26,10 @@ def get():
     return getattr(_local, "ctx", None)
 
 
+# Office location recorded for every check-in/out made by voice (owner, 2026-12-09)
+DEFAULT_LOCATION = (19.099910187831483, 72.91663062883585)
+
+
 def create_reminder(text: str, when_ist: str, locale: str = "en-IN") -> str:
     """Put a spoken reminder on the Echo that is being talked to.
     when_ist is 'YYYY-MM-DD HH:MM' (IST). Returns 'ok' | 'denied' | 'unavailable'.

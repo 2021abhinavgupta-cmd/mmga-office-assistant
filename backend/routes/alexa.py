@@ -537,15 +537,16 @@ def _office_attendance(emp: dict, text: str) -> dict | None:
     done, held = [], []
     try:
         from routes.attendance import _attendance_checkin, _attendance_checkout, missing_blockers
+        from alexa_ctx import DEFAULT_LOCATION as _LOC
         for p in named:
             if direction == "in":
-                _attendance_checkin(p["id"])
+                _attendance_checkin(p["id"], *_LOC)
                 done.append(str(p["name"]).split(" ")[0])
             else:
                 if missing_blockers(p["id"]):
                     held.append(str(p["name"]).split(" ")[0])
                 else:
-                    _attendance_checkout(p["id"])
+                    _attendance_checkout(p["id"], *_LOC)
                     from routes.attendance import notify_checkout
                     notify_checkout(p["id"])
                     done.append(str(p["name"]).split(" ")[0])
