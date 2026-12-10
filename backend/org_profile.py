@@ -70,11 +70,11 @@ _PROJECTS = [
     # Ownership below follows the office whiteboard of 2026-12-10: DM = client servicing (C.S.)
     # owner; the social-media doer is in the notes ("Social media: ..."). I.G. = Instagram,
     # F.B. = Facebook.
-    ("OMOTEC", "360 Marketing", "recurring", "Vidit (VG)", "", "Meet + Shums",
+    ("OMOTEC", "360 Marketing", "recurring", "Vidit (VG)", "Charu", "Meet + Shums",
      "Social media: Charu does the main account + 6 channels; Swagata does Research and School"),
-    ("Agrius", "360 Marketing", "recurring", "Vidit (VG)", "", "Meet + Shums",
+    ("Agrius", "360 Marketing", "recurring", "Vidit (VG)", "Charu", "Meet + Shums",
      "Social media: Swagata does Instagram and Facebook"),
-    ("Mellow", "Only SMM", "recurring", "Kshitij (KG)", "", "Meet + Shums",
+    ("Mellow", "Only SMM", "recurring", "Kshitij (KG)", "Charu", "Meet + Shums",
      "no daily meetings; monthly content planning, production, review, client, publish"),
     ("1Founder", "Only SMM", "recurring", "Charu", "", "",
      "no daily meetings; monthly content planning, production, review, client, publish"),
@@ -111,7 +111,7 @@ _PLAYBOOK = (
 )
 
 
-_SEED_VERSION = 4   # v3: Mastek is a CRM project, Abhinav the only DM (v2 had it as a website with Nupur)
+_SEED_VERSION = 5  # v3: Mastek is a CRM project, Abhinav the only DM (v2 had it as a website with Nupur)
                     # v4: whiteboard ownership of 2026-12-10 (see _PROJECTS)
 
 # Clients whose owner/notes the v4 migration overwrites on purpose (the owner decided them).
@@ -156,6 +156,10 @@ def _ensure() -> None:
                     new_charu = next(p[3] for p in _PEOPLE if p[0] == "Charu")
                     conn.execute("UPDATE org_people SET owns=? WHERE name='Charu' "
                                  "AND owns LIKE '%DM of OMOTEC and Agrius%'", (new_charu,))
+                if ver < 5:
+                    # v5: Charu stays on the weekly updates of OMOTEC, Agrius and Mellow (as co-DM)
+                    conn.execute("UPDATE org_projects SET co_dm='Charu' "
+                                 "WHERE client IN ('OMOTEC','Agrius','Mellow') AND co_dm=''")
                 conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('org_seed_version', ?)",
                              (str(_SEED_VERSION),))
     finally:
