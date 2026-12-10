@@ -195,7 +195,7 @@ function clientCard(c){
     ${c.performance ? `<div><div class="lbl">Performance (ads)</div><div class="note">${esc(c.performance)}</div></div>` : ""}
     <div class="stats">${statsHtml(l)}</div>${reasons}
     ${other ? `<div class="note">${esc(other)}</div>` : ""}
-    ${data.can_edit ? `<div class="c-foot"><button class="edit" onclick="openEdit('${esc(c.client).replace(/'/g, "&#39;")}')">Edit</button></div>` : ""}
+    ${data.can_edit ? `<div class="c-foot" style="gap:8px"><button class="chipbtn" onclick="removeClient('${esc(c.client).replace(/'/g, "&#39;")}')">Remove</button><button class="edit" onclick="openEdit('${esc(c.client).replace(/'/g, "&#39;")}')">Edit</button></div>` : ""}
   </div>`;
 }
 
@@ -249,6 +249,16 @@ async function saveEdit(){
     if (!r.ok) { toast(j.error || "Could not save."); return; }
     closeEdit(); toast("Saved."); await load();
   } catch (e) { toast("Could not save."); }
+}
+
+async function removeClient(name){
+  if (!confirm("Remove " + name + " from this list? The client and its tasks stay in the CRM.")) return;
+  try {
+    const r = await fetch(`${API}/api/org/clients/${encodeURIComponent(name)}`, {method: "DELETE", credentials: "same-origin"});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(j.error || "Could not remove."); return; }
+    toast("Removed."); await load();
+  } catch (e) { toast("Could not remove."); }
 }
 
 async function load(){

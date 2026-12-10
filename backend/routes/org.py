@@ -81,6 +81,29 @@ def org_overview():
                     "live": bool(live)})
 
 
+@org_bp.delete("/api/org/clients/<path:client>")
+def org_remove(client):
+    """Remove a client from the ownership list only (the client and its tasks in the CRM stay)."""
+    uid = _session_user_id()
+    if not uid:
+        return jsonify({"error": "login required"}), 401
+    if uid not in EDITORS:
+        return jsonify({"error": "only the founders and Abhinav can remove a client"}), 403
+    from db import get_connection
+    import org_profile
+    org_profile._ensure()
+    conn = get_connection()
+    try:
+        with conn:
+            n = conn.execute("DELETE FROM org_projects WHERE client=?", (client,)).rowcount
+    finally:
+        conn.close()
+    if not n:
+        return jsonify({"error": "unknown client"}), 404
+    logger.info("org: %s removed %s from the ownership list", uid, client)
+    return jsonify({"success": True})
+
+
 @org_bp.put("/api/org/clients/<path:client>")
 def org_update(client):
     uid = _session_user_id()

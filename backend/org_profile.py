@@ -111,7 +111,7 @@ _PLAYBOOK = (
 )
 
 
-_SEED_VERSION = 6 # v3: Mastek is a CRM project, Abhinav the only DM (v2 had it as a website with Nupur)
+_SEED_VERSION = 7# v3: Mastek is a CRM project, Abhinav the only DM (v2 had it as a website with Nupur)
                     # v4: whiteboard ownership of 2026-12-10 (see _PROJECTS)
 
 # Clients whose owner/notes the v4 migration overwrites on purpose (the owner decided them).
@@ -164,6 +164,9 @@ def _ensure() -> None:
                     # v6: Swagata has a Lumina account (emp013)
                     conn.execute("UPDATE org_people SET emp_id='emp013', title='Social Media Intern' "
                                  "WHERE name='Swagata' AND emp_id=''")
+                if ver < 7:
+                    # v7: drop leftover onboarding test clients from the ownership list
+                    conn.execute("DELETE FROM org_projects WHERE client LIKE 'ZZ Onboarding Test%'")
                 conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('org_seed_version', ?)",
                              (str(_SEED_VERSION),))
     finally:
