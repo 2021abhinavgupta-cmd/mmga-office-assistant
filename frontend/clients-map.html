@@ -133,6 +133,7 @@
       </h2>
       <div class="tools">
         <div class="seg"><button id="v-client" class="on" onclick="setView('client')">By client</button><button id="v-person" onclick="setView('person')">By person</button></div>
+        <button class="chipbtn" id="present" onclick="presentMode()" title="Full screen for the Monday meeting">Present</button>
         <input class="search" id="q" placeholder="Search a client or person" oninput="render()"/>
       </div>
     </div>
@@ -251,6 +252,9 @@ async function saveEdit(){
   } catch (e) { toast("Could not save."); }
 }
 
+function presentMode(){
+  try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (e) {}
+}
 async function removeClient(name){
   if (!confirm("Remove " + name + " from this list? The client and its tasks stay in the CRM.")) return;
   try {
@@ -276,6 +280,8 @@ async function load(){
   const g = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
   document.getElementById("greeting-line").textContent = `${g}, ${user.user_name || "there"}! Who looks after which client, and who does the social media.`;
 })();
+if (new Date().getDay() === 1 && !new URLSearchParams(location.search).get('view')) setView('person');
+if (new URLSearchParams(location.search).get('view') === 'person') setView('person');
 load();
 setInterval(load, 120000);
 </script>

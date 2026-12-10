@@ -273,12 +273,14 @@
         <h2 style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span> Today's Task List</span><button type="button" onclick="openBin()" class="pill-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg> Recycle bin</button></h2>
         <p class="card-sub">Personal tasks, tick off as you go it gets carried over.</p>
 
+        <div id="my-attn" style="display:none;margin:0 0 14px;padding:12px 14px;border-radius:14px;background:rgba(255,92,92,.08);border:1px solid rgba(255,92,92,.28);font-size:.82rem"></div>
         <div class="task-add-row">
           <input class="task-input" id="new-task-input" list="notion-tasks-list" placeholder="Add a task for today…" onkeydown="if(event.key==='Enter')addTask(document.querySelector('.task-add-btn'))"/>
           <datalist id="notion-tasks-list"></datalist>
           <button class="task-add-btn" onclick="addTask(this)">Add</button>
           <button class="task-add-btn auto-fill" id="autofill-btn" onclick="autoFillStandup()" title="Auto-fill tasks from Notion (In Progress / Due Today)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:7px"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>Auto-Fill</button>
         </div>
+        <div id="client-hint" style="display:none;margin:8px 4px 0;font-size:.78rem;color:var(--muted)"></div>
         <div style="display:flex; align-items:center; gap: 8px; margin-top: 10px; margin-bottom: 24px; margin-left: 4px;">
           <input type="checkbox" id="add-post-date-check" onchange="document.getElementById('post-date-picker').style.display=this.checked?'block':'none'" style="cursor:pointer;" />
           <label for="add-post-date-check" style="font-size:0.75rem; color:var(--muted); cursor:pointer; user-select:none;">Add Post Date</label>
@@ -644,6 +646,63 @@ async function delegateTask(taskId, targetUserId, targetUserName) {
     console.error("Delegate failed", e);
   }
 }
+
+
+// ---- Who owns what: my clients that need attention + a hint when a task names a client ----
+let ORG = null;
+function orgSquash(s){ return String(s||"").toLowerCase().replace(/[^a-z0-9]/g,""); }
+function orgFirst(s){ return String(s||"").trim().split(/[\s(+,&/]/)[0]; }
+function orgNames(t){ return String(t||"").split(/[+,&/]/).map(orgFirst).filter(Boolean); }
+async function loadOrg(){
+  try {
+    const r = await fetch(`${API}/api/org/overview`, {credentials:"same-origin"});
+    if (!r.ok) return;
+    ORG = await r.json();
+    renderMyAttn();
+  } catch(e) {}
+}
+function renderMyAttn(){
+  const box = document.getElementById("my-attn");
+  if (!box || !ORG) return;
+  const me = orgFirst((window.EMP_DICT && window.EMP_DICT[UID]) || "").toLowerCase();
+  if (!me) { box.style.display = "none"; return; }
+  const mine = ORG.clients.filter(c => c.live && c.live.risk !== "green" &&
+    orgNames(c.dm).concat(orgNames(c.co_dm)).some(n => n.toLowerCase() === me));
+  if (!mine.length) { box.style.display = "none"; return; }
+  const have = (typeof allTasks !== "undefined" ? allTasks : []).map(t => String(t.title||"").toLowerCase());
+  box.innerHTML = `<b style="color:#ffb4b4">Needs attention first:</b> ` + mine.map(c => {
+    const why = (c.live.reasons || []).slice(0,2).join(", ") || "needs a look";
+    const title = `Review ${c.client}: ${why}`;
+    const done = have.some(t => t.startsWith("review " + c.client.toLowerCase()));
+    return `<span style="display:inline-flex;align-items:center;gap:8px;margin:4px 8px 0 0"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${c.live.risk==='red'?'#ff5c5c':'#ffb020'}"></span>${esc(c.client)} <span style="color:var(--muted)">(${esc(why)})</span> ` +
+      (done ? `<span style="color:var(--muted)">on your list</span>` : `<button type="button" class="pill-btn" onclick="addAttnTask(${JSON.stringify(title).replace(/"/g,'&quot;')},this)">Add to my standup</button>`) + `</span>`;
+  }).join("");
+  box.style.display = "block";
+}
+async function addAttnTask(title, btn){
+  btn.disabled = true; btn.textContent = "...";
+  const inp = document.getElementById("new-task-input");
+  inp.value = title;
+  await addTask(null);
+  renderMyAttn();
+}
+function updateClientHint(){
+  const el = document.getElementById("client-hint"), inp = document.getElementById("new-task-input");
+  if (!el || !inp || !ORG) return;
+  const t = orgSquash(inp.value);
+  const hit = t.length >= 3 ? ORG.clients.filter(c => orgSquash(c.client).length >= 3 && t.includes(orgSquash(c.client)))
+                                  .sort((a,b) => b.client.length - a.client.length)[0] : null;
+  if (!hit) { el.style.display = "none"; return; }
+  const social = (hit.social || []).length ? ` &middot; social media: ${hit.social.map(esc).join(", ")}` : "";
+  el.innerHTML = `<b style="color:var(--txt)">${esc(hit.client)}</b>: owner ${orgNames(hit.dm).concat(orgNames(hit.co_dm)).map(esc).join(", ") || "not set"}${social}. Hand it to them from the task's menu after adding.`;
+  el.style.display = "block";
+}
+document.addEventListener("DOMContentLoaded", () => {
+  const inp = document.getElementById("new-task-input");
+  if (inp) inp.addEventListener("input", updateClientHint);
+  loadOrg();
+  setInterval(loadOrg, 180000);
+});
 
 async function addTask(btnEl){
   const inp = document.getElementById("new-task-input");

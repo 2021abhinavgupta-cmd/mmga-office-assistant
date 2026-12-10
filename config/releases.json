@@ -228,5 +228,16 @@
       "Founders and Abhinav can edit owners right on the page"
     ],
     "how": "Open Daily Standup and tap 'Who owns what' next to 'View everyone's tasks'."
+  },
+  {
+    "id": "2026-12-10-your-clients-first-thing-in-your-standup",
+    "date": "2026-12-10",
+    "title": "Your clients, first thing in your standup",
+    "bullets": [
+      "Daily Standup now shows your own clients that need attention, with one tap to add them to your list",
+      "Type a client's name in a new task and it shows the owner and who does their social media",
+      "On Mondays 'Who owns what' opens By person, with a Present button for the meeting"
+    ],
+    "how": "Open Daily Standup: look above the Add box. On Mondays open Who owns what and tap Present."
   }
 ]
