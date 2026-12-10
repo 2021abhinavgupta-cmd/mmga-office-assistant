@@ -292,6 +292,21 @@ def _group_allowed(group_id: str) -> bool:
     return _norm_group(group_id) in _group_allowlist()
 
 
+def _names_client_group(text: str) -> bool:
+    """True when the message mentions a linked client group by client or group name."""
+    try:
+        import client_groups
+        t = re.sub(r"[^a-z0-9]", "", (text or "").lower())
+        for g in client_groups.listing():
+            for key in (g.get("client_name"), g.get("group_name")):
+                k = re.sub(r"[^a-z0-9]", "", (key or "").lower())
+                if len(k) >= 4 and k in t:
+                    return True
+    except Exception:
+        pass
+    return False
+
+
 def _group_observable(group_id: str) -> bool:
     """May the bridge store this group's messages? Staff groups and client groups."""
     if _group_allowed(group_id):
@@ -2334,6 +2349,28 @@ _EMPLOYEE_TOOLS = [
         },
     },
     {
+        "name": "read_client_group",
+        "description": "Read what was said in a CLIENT's own WhatsApp group "
+                       "(a group the assistant sits in, linked to that client; "
+                       "the last 7 days are kept). Use for 'what is happening "
+                       "in the Welingkar group', 'what has Omotec asked for', "
+                       "'what did the client say about the deadline'. `client` "
+                       "is the client or group name; leave it out to list the "
+                       "linked client groups. Summarise, don't paste. This is "
+                       "NOT the team group: use read_group_chat for that.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "client": {"type": "string",
+                           "description": "Client name or part of the group name."},
+                "query": {"type": "string",
+                          "description": "Optional words that must appear."},
+                "hours": {"type": "number",
+                          "description": "How far back, in hours. Default 72."},
+            },
+        },
+    },
+    {
         "name": "read_group_chat",
         "description": "Read what was said in the team WhatsApp group (the "
                        "assistant keeps the last 30 days). Use for 'what did X "
@@ -3530,6 +3567,37 @@ def _run_tool(name: str, tool_input: dict, identity: dict,
                     out += f"\nAlso overdue (last 14 days): {len(late)}. Ask 'what is overdue' to see them."
             return out
 
+        if name == "read_client_group" and kind == "employee":
+            try:
+                import client_groups
+                import group_memory
+                ti = tool_input or {}
+                want = re.sub(r"[^a-z0-9]", "", str(ti.get("client") or "").lower())
+                allg = client_groups.listing()
+                if not allg:
+                    return ("No client WhatsApp group is linked yet. Add Lumina to the "
+                            "client's group, then say there 'Lumina, this is the <client> group'.")
+                hit = [g for g in allg if want and (
+                    want in re.sub(r"[^a-z0-9]", "", (g.get("client_name") or "").lower())
+                    or want in re.sub(r"[^a-z0-9]", "", (g.get("group_name") or "").lower()))]
+                if not want:
+                    return "Linked client groups: " + "; ".join(
+                        f"{g.get('client_name')} ({g.get('group_name') or 'group'})" for g in allg)
+                if not hit:
+                    return ("No linked client group matches '" + str(ti.get("client")) +
+                            "'. Linked: " + "; ".join(g.get("client_name", "") for g in allg) +
+                            ". If it is a new client group, say in that group 'Lumina, this is the <client> group'.")
+                hours = min(max(float(ti.get("hours") or 72), 1), 24 * 7)
+                got = group_memory.search_text(str(ti.get("query") or ""), hours=hours,
+                                               group_ids={g["group_id"] for g in hit})
+            except Exception:
+                logger.exception("whatsapp_agent: read_client_group failed")
+                return "(couldn't read the client group just now)"
+            if got and isinstance(turn, dict):
+                turn["group_log"] = turn.get("group_log", "") + "\n" + got
+            return got or ("The group is linked but nothing was said in that time window "
+                           "(or the bridge hasn't started storing it yet).")
+
         if name == "read_group_chat" and kind == "employee":
             try:
                 import group_memory
@@ -4216,7 +4284,10 @@ def _system_prompt(identity: dict, *, in_group: bool = False, group_name: str = 
             "about the group: call read_group_chat again every time. Report ONLY "
             "what is literally in the tool result: never invent a quote, a "
             "speaker or a topic; if the chat is mostly links, jokes or test "
-            "messages, say that plainly. Cover every real topic in the log "
+            "messages, say that plainly. For a CLIENT's own WhatsApp group "
+            "(e.g. 'what is happening in the Welingkar group'), use "
+            "read_client_group, never read_group_chat; if it says no group "
+            "is linked, tell them how to link it. Cover every real topic in the log "
             "(links shared, plans, work items), not just the loudest one.\n"
             "When you show any standup list, copy the tool's numbered list "
             "exactly, keeping the ✅ (done) and ❌ (not done) marks on every "
@@ -4816,6 +4887,8 @@ def handle_message(sender: str, text: str, *,
             gids = {group_id} if (in_group and group_id) else _group_allowlist()
             if not in_group and _SCHEDULE_Q.search(text or ""):
                 gd = None   # "post in the group at 5pm ..." is an action, not a summary request
+            elif not in_group and _names_client_group(text or ""):
+                gd = None   # "what is happening in the Welingkar group": client group -> read_client_group
             else:
                 gd = group_digest.try_answer((text or "").strip(), gids, llm=_digest_llm,
                                              llm_smart=_digest_llm_smart)
