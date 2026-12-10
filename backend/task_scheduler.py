@@ -615,6 +615,9 @@ def init_scheduler(app):
         # Empty every Daily Standup recycle bin each night (23:45 IST; job checks the clock itself).
         scheduler.add_job(_run_bin_clear, "interval", minutes=10,
                           id="bin_clear", replace_existing=True)
+        # 17:30 IST evening mood ask on WhatsApp (job checks the clock itself).
+        scheduler.add_job(lambda: __import__("mood_evening").run_daily(), "interval", minutes=5,
+                          id="mood_evening", replace_existing=True)
         # Tell Vidit/Kshitij about tasks ticked done (batched after a quiet gap).
         scheduler.add_job(lambda: __import__("done_notify").sweep(), "interval", minutes=1,
                           id="done_notify", replace_existing=True)

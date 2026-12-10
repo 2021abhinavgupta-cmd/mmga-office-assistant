@@ -16,6 +16,7 @@
   let pill = null;
   let current = null;      // today's answered mood (null until answered)
   let currentWhy = "";
+  let slot = "morning";    // "evening" from 17:30 IST: a second check-in, answered separately
 
   function css() {
     if (document.getElementById("mood-css")) return;
@@ -74,8 +75,8 @@
     card.id = "mood-card";
     card.innerHTML = `
       ${changing ? '<button type="button" class="m-x" id="mood-x" aria-label="Close">&times;</button>' : ""}
-      <div class="m-kick">${changing ? "Update your mood" : "Daily check-in"}</div>
-      <div class="m-title">${changing ? "Changed how you feel?" : "How are you feeling today?"}</div>
+      <div class="m-kick">${changing ? "Update your mood" : (slot === "evening" ? "Evening check-in" : "Daily check-in")}</div>
+      <div class="m-title">${changing ? "Changed how you feel?" : (slot === "evening" ? "How are you feeling now?" : "How are you feeling today?")}</div>
       <div class="m-row">${MOODS.map(([k, e, l]) =>
         `<div style="flex:1;text-align:center"><button type="button" class="m-mood${changing && current === k ? " m-on" : ""}" data-m="${k}">${e}</button><div class="m-lab">${l}</div></div>`).join("")}
       </div>
@@ -100,7 +101,7 @@
       const r = await fetch(`${API}/api/mood`, {
         method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mood, reason }),
+        body: JSON.stringify({ mood, reason, slot }),
       });
       if (r.ok) {
         current = mood; currentWhy = reason;
@@ -118,6 +119,10 @@
       const r = await fetch(`${API}/api/mood/today`, { credentials: "include" });
       if (!r.ok) return;
       const d = await r.json();
+      const newSlot = d.slot || "morning";
+      if (newSlot !== slot) {                        // the day moved on to the evening check-in
+        slot = newSlot; current = null; currentWhy = ""; hideCard(); hidePill();
+      }
       if (d.mood) {                                  // answered (maybe on another page)
         const changed = d.mood !== current;
         current = d.mood; currentWhy = d.reason || "";

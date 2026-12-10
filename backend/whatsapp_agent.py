@@ -4907,6 +4907,14 @@ def handle_message(sender: str, text: str, *,
                     r"confirm|reply|send|post|schedule", str(_last), re.I):
                 return ("That confirmation expired or never went through, so nothing was sent. "
                         "Please ask me again.")
+        if not in_group and identity.get("kind") == "employee" and identity.get("id") != "office":
+            try:
+                import mood_evening
+                _mr = mood_evening.try_reply(identity.get("id"), text)
+                if _mr:
+                    return _mr
+            except Exception:
+                logger.debug("whatsapp_agent: mood reply failed", exc_info=True)
         fast = _fast_standup_command((text or "").strip())
         if fast and identity.get("id") == "office" and fast[0] in (
                 "update_standup_task", "add_standup_task", "get_my_tasks", "get_my_dashboard",
