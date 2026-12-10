@@ -615,6 +615,9 @@ def init_scheduler(app):
         # Empty every Daily Standup recycle bin each night (23:45 IST; job checks the clock itself).
         scheduler.add_job(_run_bin_clear, "interval", minutes=10,
                           id="bin_clear", replace_existing=True)
+        # Tell Vidit/Kshitij about tasks ticked done (batched after a quiet gap).
+        scheduler.add_job(lambda: __import__("done_notify").sweep(), "interval", minutes=1,
+                          id="done_notify", replace_existing=True)
         # Database compaction, every second night (the job itself enforces 47h).
         scheduler.add_job(_run_db_compact, "cron", hour=3, minute=50,
                           id="db_compact", replace_existing=True)

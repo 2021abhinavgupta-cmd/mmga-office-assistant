@@ -373,8 +373,14 @@ def notify_checkout(user_id: str) -> None:
         finally:
             conn.close()
         emps = {e.get("id"): e for e in wa_outbox._employees()}
-        jid = wa_outbox.wa_jid((emps.get(CHECKOUT_REPORT_TO) or {}).get("whatsapp", ""))
-        if not jid:
+        jids = []
+        for rid in (CHECKOUT_REPORT_TO, "emp004"):     # Vidit and Kshitij
+            if rid == user_id:
+                continue
+            j = wa_outbox.wa_jid((emps.get(rid) or {}).get("whatsapp", ""))
+            if j:
+                jids.append(j)
+        if not jids:
             return
         name = (emps.get(user_id) or {}).get("name") or user_id
         done_st = ("done", "completed", "complete", "need_for_approval")
@@ -387,7 +393,8 @@ def notify_checkout(user_id: str) -> None:
             lines.append(f"\n*Not done ({len(pend)})*")
             for r in pend[:12]:
                 lines.append(f"- {str(r[0])[:80]}" + (f"\n  Blocker: {str(r[2])[:150]}" if r[2].strip() else ""))
-        wa_outbox.enqueue(jid, "\n".join(lines))
+        for j in jids:
+            wa_outbox.enqueue(j, "\n".join(lines))
     except Exception:
         logger.exception("notify_checkout failed for %s", user_id)
 

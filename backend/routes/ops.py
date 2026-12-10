@@ -1258,9 +1258,18 @@ def update_my_task(task_id: int):
 
     # Sync to Notion if progress is provided explicitly, OR if subtasks are updated
     cur = conn.cursor()
-    cur.execute("SELECT notion_id, subtasks, status FROM standup_tasks WHERE id=?", (task_id,))
+    cur.execute("SELECT notion_id, subtasks, status, user_id, title FROM standup_tasks WHERE id=?", (task_id,))
     row = cur.fetchone()
     conn.close()
+    if status in ("done", "pending") and row:
+        try:
+            import done_notify
+            if status == "done":
+                done_notify.queue_done(task_id, row[3], row[4])
+            else:
+                done_notify.unqueue(task_id)
+        except Exception:
+            pass
 
     notion_id = row[0] if row else None
     current_subtasks_json = row[1] if row else '[]'
