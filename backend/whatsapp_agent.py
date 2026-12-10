@@ -296,10 +296,10 @@ def _names_client_group(text: str) -> bool:
     """True when the message mentions a linked client group by client or group name."""
     try:
         import client_groups
-        t = re.sub(r"[^a-z0-9]", "", (text or "").lower())
+        t = re.sub(r"[^a-z0-9]", "", _unalias(text or "").lower())
         for g in client_groups.listing():
             for key in (g.get("client_name"), g.get("group_name")):
-                k = re.sub(r"[^a-z0-9]", "", (key or "").lower())
+                k = re.sub(r"[^a-z0-9]", "", _unalias(key or "").lower())
                 if len(k) >= 4 and k in t:
                     return True
     except Exception:
@@ -3572,14 +3572,14 @@ def _run_tool(name: str, tool_input: dict, identity: dict,
                 import client_groups
                 import group_memory
                 ti = tool_input or {}
-                want = re.sub(r"[^a-z0-9]", "", str(ti.get("client") or "").lower())
+                want = re.sub(r"[^a-z0-9]", "", _unalias(str(ti.get("client") or "")).lower())
                 allg = client_groups.listing()
                 if not allg:
                     return ("No client WhatsApp group is linked yet. Add Lumina to the "
                             "client's group, then say there 'Lumina, this is the <client> group'.")
                 hit = [g for g in allg if want and (
-                    want in re.sub(r"[^a-z0-9]", "", (g.get("client_name") or "").lower())
-                    or want in re.sub(r"[^a-z0-9]", "", (g.get("group_name") or "").lower()))]
+                    want in re.sub(r"[^a-z0-9]", "", _unalias(g.get("client_name") or "").lower())
+                    or want in re.sub(r"[^a-z0-9]", "", _unalias(g.get("group_name") or "").lower()))]
                 if not want:
                     return "Linked client groups: " + "; ".join(
                         f"{g.get('client_name')} ({g.get('group_name') or 'group'})" for g in allg)
