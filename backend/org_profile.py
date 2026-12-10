@@ -49,7 +49,7 @@ _PEOPLE = [
      "social media management, content planning and calendars, content briefs, SMM coordination. "
      "DM of Rajnis and 1Founder. Does the social media of OMOTEC (main account + 6 channels) and "
      "Welingkar. Takes help from VG/KG on brand/campaign strategy", "handle strategy herself"),
-    ("Swagata", "", "Social Media",
+    ("Swagata", "emp013", "Social Media Intern",
      "social media: Instagram/Facebook of Agrius and Rajnis, Research and School for OMOTEC, "
      "Instagram + two LinkedIn accounts of MMGA. DM of MMGA", ""),
     ("Meet", "", "Performance Marketing",
@@ -111,7 +111,7 @@ _PLAYBOOK = (
 )
 
 
-_SEED_VERSION = 5  # v3: Mastek is a CRM project, Abhinav the only DM (v2 had it as a website with Nupur)
+_SEED_VERSION = 6 # v3: Mastek is a CRM project, Abhinav the only DM (v2 had it as a website with Nupur)
                     # v4: whiteboard ownership of 2026-12-10 (see _PROJECTS)
 
 # Clients whose owner/notes the v4 migration overwrites on purpose (the owner decided them).
@@ -160,6 +160,10 @@ def _ensure() -> None:
                     # v5: Charu stays on the weekly updates of OMOTEC, Agrius and Mellow (as co-DM)
                     conn.execute("UPDATE org_projects SET co_dm='Charu' "
                                  "WHERE client IN ('OMOTEC','Agrius','Mellow') AND co_dm=''")
+                if ver < 6:
+                    # v6: Swagata has a Lumina account (emp013)
+                    conn.execute("UPDATE org_people SET emp_id='emp013', title='Social Media Intern' "
+                                 "WHERE name='Swagata' AND emp_id=''")
                 conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('org_seed_version', ?)",
                              (str(_SEED_VERSION),))
     finally:
