@@ -306,8 +306,12 @@ def _fmt_time(iso: str) -> str:
         return ""
 
 
-def extract_group(conn, group_id: str) -> dict:
-    """Process the unprocessed messages of one group. Returns counts."""
+def extract_group(conn, group_id: str, client_name: str = "") -> dict:
+    """Process the unprocessed messages of one group. Returns counts.
+
+    client_name set = a CLIENT's own WhatsApp group: only what TEAM MEMBERS promised
+    or were asked to do is tracked (the dependency chase) and they are chased in
+    private. Nothing is ever sent to the client; no tasks or proposals are made."""
     cutoff = (_now() - timedelta(hours=STALE_UNPROCESSED_HOURS)).isoformat()
     # very old backlog is just marked, not analysed (a restart must not replay a day)
     conn.execute("UPDATE wa_group_log SET processed=1 WHERE group_id=? AND processed=0 "
@@ -340,8 +344,12 @@ def extract_group(conn, group_id: str) -> dict:
     open_txt = "\n".join(f"#{r[0]} {r[1]}: {r[2]}" + (f" (due {r[3]})" if r[3] else "")
                          for r in open_rows) or "(none)"
     now_ist = datetime.now(_IST)
+    cl_note = (f"This is the CLIENT group for {client_name}. People not in the team list are the "
+               f"client's people. Track ONLY what a team member promised or was asked/expected to "
+               f"deliver (e.g. the client asks for a sheet and a team member says they will share "
+               f"it). Never track anything a client person said they will do.\n\n") if client_name else ""
     prompt = (f"Today is {now_ist.strftime('%A %Y-%m-%d')}, time {now_ist.strftime('%H:%M')} IST.\n"
-              f"Team members: {names}\n\nOpen commitments:\n{open_txt}\n\n"
+              f"{cl_note}Team members: {names}\n\nOpen commitments:\n{open_txt}\n\n"
               f"Earlier messages (context only, do not extract from these):\n"
               f"{chr(10).join(ctx_lines) or '(none)'}\n\n"
               f"NEW messages to analyse:\n{chr(10).join(new_lines)}")
@@ -383,6 +391,8 @@ def extract_group(conn, group_id: str) -> dict:
             counts["rejected"] += 1
             continue
         oname, oid = _owner(it.get("owner"), roster)
+        if client_name and not oid:
+            continue          # client group: only team members' promises are chased
         # skip a duplicate of something already open for the same owner
         dup = any(_overlap(action, r[2]) >= 0.7 and (r[1] or "") == oname for r in open_rows)
         if dup:
@@ -410,6 +420,11 @@ def extract_group(conn, group_id: str) -> dict:
         rname, rid = _owner(it.get("from"), roster)
         if any(_overlap(action, r[2]) >= 0.7 and (r[1] or "") == oname for r in open_rows):
             continue
+        # also not a duplicate of a promise inserted a moment ago in this same pass
+        if any(_overlap(action, r[0]) >= 0.7 for r in conn.execute(
+                "SELECT action FROM group_commitments WHERE group_id=? AND status='open' "
+                "AND owner_id=?", (group_id, oid)).fetchall()):
+            continue
         due = _valid_date(it.get("due"))
         cur = conn.execute(
             "INSERT INTO group_commitments (group_id, group_name, owner_name, owner_id, action, "
@@ -418,6 +433,8 @@ def extract_group(conn, group_id: str) -> dict:
             (group_id, group_name, oname, oid, action, due or None,
              quote[:300], _src_ts(quote), "open", now_iso, now_iso, rname if rid else "", rid or ""))
         counts["asks"] += 1
+        if client_name:
+            continue          # tracked and chased, but no task proposal from a client chat
         actions.append({"type": "ask", "commit_id": cur.lastrowid, "owner_id": oid, "owner_name": oname,
                         "requester_id": rid or "", "requester_name": rname if rid else "",
                         "action": action, "due": due, "quote": quote})
@@ -470,7 +487,7 @@ def extract_group(conn, group_id: str) -> dict:
                      "VALUES (?,?,?,?,?,?,?)",
                      (group_id, kind, client, ftext, quote[:300], _src_ts(quote), now_iso))
         counts["facts"] += 1
-        if kind == "feedback" and client:
+        if kind == "feedback" and client and not client_name:
             actions.append({"type": "feedback", "client": client, "text": ftext, "quote": quote})
 
     conn.execute(f"UPDATE wa_group_log SET processed=1 WHERE id IN ({','.join('?'*len(ids))})", ids)
@@ -535,23 +552,17 @@ def extract_pending() -> dict:
         ensure_schema(conn)
         groups = [r[0] for r in conn.execute(
             "SELECT DISTINCT group_id FROM wa_group_log WHERE processed=0").fetchall()]
-        # Client groups are only stored so the assistant can follow them when addressed.
-        # No promises/asks/proposals are mined from them (that would DM and task staff
-        # from a client's chat); mark them read so they do not pile up as "waiting".
+        # Client groups are read too, but only to chase TEAM members (privately) on what
+        # they promised the client. No tasks/proposals; nothing is sent to the client.
         try:
             import client_groups
-            skip = client_groups.ids()
+            cg = {str(k): v for k, v in (client_groups._load() or {}).items()}
         except Exception:
-            skip = set()
-        if skip:
-            with conn:
-                for g in [g for g in groups if str(g) in skip]:
-                    conn.execute("UPDATE wa_group_log SET processed=1 WHERE group_id=?", (g,))
-            groups = [g for g in groups if str(g) not in skip]
+            cg = {}
         for gid in groups:
             try:
                 with conn:
-                    out[gid] = extract_group(conn, gid)
+                    out[gid] = extract_group(conn, gid, (cg.get(str(gid)) or {}).get("client_name", ""))
             except Exception:
                 logger.exception("group_intel: extraction failed for %s", gid)
                 out[gid] = {"error": "failed"}
