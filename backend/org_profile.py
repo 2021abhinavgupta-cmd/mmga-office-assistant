@@ -47,8 +47,11 @@ _PEOPLE = [
      "Production with Happy", "go-to for complex video"),
     ("Charu", "emp007", "Social Media + Content",
      "social media management, content planning and calendars, content briefs, SMM coordination. "
-     "DM of OMOTEC and Agrius (with VG) and of all SMM-only clients. Takes help from VG/KG on "
-     "brand/campaign strategy", "handle strategy herself"),
+     "DM of Rajnis and 1Founder. Does the social media of OMOTEC (main account + 6 channels) and "
+     "Welingkar. Takes help from VG/KG on brand/campaign strategy", "handle strategy herself"),
+    ("Swagata", "", "Social Media",
+     "social media: Instagram/Facebook of Agrius and Rajnis, Research and School for OMOTEC, "
+     "Instagram + two LinkedIn accounts of MMGA. DM of MMGA", ""),
     ("Meet", "", "Performance Marketing",
      "ads strategy, campaigns, optimisation, reporting; performance layer of OMOTEC, Agrius, Mellow "
      "(with Shums). Talks to VG and clients directly when needed", ""),
@@ -64,18 +67,31 @@ _PEOPLE = [
 
 # (client/project, service type, operating type, DM, co-DM, performance layer, notes)
 _PROJECTS = [
-    ("OMOTEC", "360 Marketing", "recurring", "Charu", "Vidit (VG)", "Meet + Shums",
-     "high coordination; weekly project planning meeting. VG moves out of the DM role later"),
-    ("Agrius", "360 Marketing", "recurring", "Charu", "Vidit (VG)", "Meet + Shums",
-     "high coordination; weekly project planning meeting. VG moves out of the DM role later"),
-    ("Mellow", "Only SMM", "recurring", "Charu", "", "Meet + Shums",
+    # Ownership below follows the office whiteboard of 2026-12-10: DM = client servicing (C.S.)
+    # owner; the social-media doer is in the notes ("Social media: ..."). I.G. = Instagram,
+    # F.B. = Facebook.
+    ("OMOTEC", "360 Marketing", "recurring", "Vidit (VG)", "", "Meet + Shums",
+     "Social media: Charu does the main account + 6 channels; Swagata does Research and School"),
+    ("Agrius", "360 Marketing", "recurring", "Vidit (VG)", "", "Meet + Shums",
+     "Social media: Swagata does Instagram and Facebook"),
+    ("Mellow", "Only SMM", "recurring", "Kshitij (KG)", "", "Meet + Shums",
      "no daily meetings; monthly content planning, production, review, client, publish"),
     ("1Founder", "Only SMM", "recurring", "Charu", "", "",
      "no daily meetings; monthly content planning, production, review, client, publish"),
-    ("TopGreen", "Branding", "project", "Nupur", "", "",
+    ("TopGreen", "Branding", "project", "Vidit (VG)", "", "",
      "brief, concept, review, execution, final; daily approval, no daily meeting"),
     ("Bothra", "Branding", "project", "Nupur", "", "",
      "brief, concept, review, execution, final; daily approval, no daily meeting"),
+    ("Welingkar", "Social media", "recurring", "Vidit (VG)", "", "",
+     "Social media: Charu does Instagram, Facebook and LinkedIn"),
+    ("Rajnis", "Social media", "recurring", "Charu", "", "",
+     "Social media: Swagata does Instagram"),
+    ("MMGA", "Social media", "recurring", "Swagata", "", "",
+     "Social media: Swagata does Instagram and two LinkedIn accounts (KG's and one more)"),
+    ("Mehul", "", "project", "Vidit (VG)", "", "", "new client"),
+    ("Arnav", "", "project", "Vidit (VG)", "", "", "new client"),
+    ("Terra", "", "project", "Nupur", "", "", ""),
+    ("Shyygl", "", "project", "Nupur", "", "", ""),
     ("Mastek", "CRM", "project", "Abhinav", "", "", "CRM project; Abhinav is the only DM, no co-DM"),
     ("MMGA Production", "Production (internal)", "project", "Happy", "Saurav", "", ""),
 ]
@@ -95,7 +111,12 @@ _PLAYBOOK = (
 )
 
 
-_SEED_VERSION = 3   # v3: Mastek is a CRM project, Abhinav the only DM (v2 had it as a website with Nupur)
+_SEED_VERSION = 4   # v3: Mastek is a CRM project, Abhinav the only DM (v2 had it as a website with Nupur)
+                    # v4: whiteboard ownership of 2026-12-10 (see _PROJECTS)
+
+# Clients whose owner/notes the v4 migration overwrites on purpose (the owner decided them).
+_V4_CLIENTS = ("OMOTEC", "Agrius", "Mellow", "TopGreen", "Bothra", "Welingkar", "Rajnis", "MMGA",
+               "Mehul", "Arnav", "Terra", "Shyygl")
 
 
 def _ensure() -> None:
@@ -127,6 +148,14 @@ def _ensure() -> None:
                     new_owns = next(p[3] for p in _PEOPLE if p[0] == nm)
                     conn.execute("UPDATE org_people SET owns=? WHERE name=? AND owns LIKE '%Co-DM of Website%'",
                                  (new_owns, nm))
+                if ver < 4:
+                    conn.executemany("INSERT OR REPLACE INTO org_projects VALUES (?,?,?,?,?,?,?)",
+                                     [p for p in _PROJECTS if p[0] in _V4_CLIENTS])
+                    conn.executemany("INSERT OR IGNORE INTO org_people VALUES (?,?,?,?,?)",
+                                     [p for p in _PEOPLE if p[0] == "Swagata"])
+                    new_charu = next(p[3] for p in _PEOPLE if p[0] == "Charu")
+                    conn.execute("UPDATE org_people SET owns=? WHERE name='Charu' "
+                                 "AND owns LIKE '%DM of OMOTEC and Agrius%'", (new_charu,))
                 conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('org_seed_version', ?)",
                              (str(_SEED_VERSION),))
     finally:
