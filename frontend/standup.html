@@ -1105,14 +1105,14 @@ async function loadTeamStandups(dateStr){
                 const titleHtml = task.notion_id
                   ? `<a href="projects.html?notion_id=${task.notion_id}" style="color:inherit; text-decoration:none; cursor:pointer; font-weight: 500;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'" title="View in Project Board">${titleInner}</a>`
                   : `<span style="font-weight: 500;">${titleInner}</span>`;
-                taskHtml += `<li style="${isDone ? 'text-decoration:line-through;color:var(--muted);' : 'margin-bottom:6px;'}; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
-                    <div style="flex: 1; min-width: 0;">
+                taskHtml += `<li style="${isDone ? 'text-decoration:line-through;color:var(--muted);' : 'margin-bottom:6px;'}; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 4px 8px;">
+                    <div style="flex: 1 1 200px; min-width: 0;">
                       ${isDone ? '✓' : '•'}
                       ${titleHtml}
                       ${subtasksHtml}
                       ${task.blocker ? `<div style="color:var(--red);font-size:0.75rem;margin-left:14px;margin-top:2px;text-decoration:none;"> Blocker: ${esc(task.blocker)}</div>` : ""}
                     </div>
-                    <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0; padding-top: 2px;">
+                    <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding-top: 2px;">
                       ${task.due_date ? `<span class="chip-nostrike" style="color:var(--blu); background:rgba(92,158,255,0.15); border-color:rgba(92,158,255,.3)">Post: ${formatShortDate(task.due_date)}</span>` : ''}
                     </div>
                 </li>`;
@@ -1149,14 +1149,14 @@ async function loadTeamStandups(dateStr){
                 const titleHtml = task.notion_id
                   ? `<a href="projects.html?notion_id=${task.notion_id}&title=${encodeURIComponent(task.title)}" style="color:inherit; text-decoration:none; cursor:pointer; font-weight: 500;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'" title="View in Project Board">${titleInner}</a>`
                   : `<span style="font-weight: 500;">${titleInner}</span>`;
-                taskHtml += `<li style="${isDone ? 'text-decoration:line-through;color:var(--muted);' : 'margin-bottom:6px; color:var(--acc);'}; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
-                    <div style="flex: 1; min-width: 0;">
+                taskHtml += `<li style="${isDone ? 'text-decoration:line-through;color:var(--muted);' : 'margin-bottom:6px; color:var(--acc);'}; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 4px 8px;">
+                    <div style="flex: 1 1 200px; min-width: 0;">
                       ${isDone ? '✓' : '•'}
                       ${titleHtml}
                       ${subtasksHtml}
                       ${task.blocker ? `<div style="color:var(--red);font-size:0.75rem;margin-left:22px;margin-top:2px;text-decoration:none;"> Blocker: ${esc(task.blocker)}</div>` : ""}
                     </div>
-                    <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0; padding-top: 2px;">
+                    <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding-top: 2px;">
                       ${task.due_date ? `<span style="font-size:10px; color:var(--blu); background:rgba(92,158,255,0.15); padding:2px 5px; border-radius:4px; white-space:nowrap">Post: ${formatShortDate(task.due_date)}</span>` : (task.carried_from ? `<span class="chip-nostrike">Started: ${formatShortDate(task.carried_from)}</span>` : '')}
                       ${overdueBadge}
                     </div>
