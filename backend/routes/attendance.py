@@ -478,7 +478,7 @@ def sweep_stale_checkouts(stale_after_seconds: int = 240):
     conn = _attendance_conn()
     cur = conn.cursor()
     cur.execute(
-        """SELECT user_id, last_seen_at FROM daily_attendance
+        """SELECT user_id, last_seen_at, checkin_time FROM daily_attendance
            WHERE date=? AND checkin_time IS NOT NULL
              AND checkout_time IS NULL AND last_seen_at IS NOT NULL""",
         (d,),
@@ -486,10 +486,17 @@ def sweep_stale_checkouts(stale_after_seconds: int = 240):
     rows = cur.fetchall()
     swept = 0
     with conn:
-        for user_id, last_seen_at in rows:
+        for user_id, last_seen_at, checkin_time in rows:
             try:
                 last_seen_dt = datetime.strptime(last_seen_at, "%H:%M:%S")
-            except ValueError:
+                checkin_dt = datetime.strptime(checkin_time, "%H:%M:%S")
+            except (ValueError, TypeError):
+                continue
+            # A heartbeat from BEFORE the check-in (an early tab, or someone
+            # who checked in by Alexa/WhatsApp with no tab open) says nothing
+            # about leaving after it; checking them out at that time gave a
+            # bogus 09:00 checkout right after a morning check-in.
+            if last_seen_dt < checkin_dt:
                 continue
             if (now_dt - last_seen_dt).total_seconds() >= stale_after_seconds:
                 conn.execute(
