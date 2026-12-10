@@ -74,9 +74,10 @@ def sweep(gap_minutes=GAP_MINUTES):
                 conn.commit()
                 name = (emps.get(uid) or {}).get("name") or uid
                 if len(items) == 1:
-                    text = f"*{name}* completed a task:\n- {items[0][1]}"
+                    text = f"*{name}* marked this task done:\n✅ {items[0][1]}"
                 else:
-                    text = f"*{name}* completed {len(items)} tasks:\n" + "\n".join(f"- {i[1]}" for i in items[:15])
+                    text = (f"*{name}* marked {len(items)} tasks done:\n"
+                            + "\n".join(f"✅ {i[1]}" for i in items[:15]))
                 for rid in RECIPIENTS:
                     if rid == uid:
                         continue
