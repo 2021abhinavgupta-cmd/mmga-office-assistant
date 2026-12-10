@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Who owns what | Daily Standup</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="shared-config.js"></script>
+  <script src="auth.js"></script>
+  <style>
+    :root{--acc:#f5a623;--txt:#f1f1f6;--muted:#a9a9bd;--grn:#22d3a0;--amb:#ffb020;--red:#ff5c5c}
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:'Inter',sans-serif;color:var(--txt);min-height:100vh;line-height:1.5;
+      background:radial-gradient(900px 500px at -8% 110%, rgba(255,90,10,.10), transparent 70%),linear-gradient(180deg,#0a0605 0%,#060404 100%);
+      background-attachment:fixed}
+    body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+      background:
+        repeating-linear-gradient(90deg, rgba(10,2,0,.62) 0px, rgba(10,2,0,.10) 8px, rgba(0,0,0,0) 18px, rgba(255,190,110,.10) 27px, rgba(10,2,0,.62) 38px),
+        linear-gradient(90deg, rgba(0,0,0,0) 36%, rgba(110,18,0,.62) 56%, rgba(190,48,0,.88) 74%, rgba(255,100,8,1) 90%, rgba(255,150,30,1) 100%);
+      -webkit-mask-image:radial-gradient(ellipse 78% 96% at 100% 2%, #000 24%, rgba(0,0,0,.5) 52%, rgba(0,0,0,.18) 74%, transparent 92%);
+      mask-image:radial-gradient(ellipse 78% 96% at 100% 2%, #000 24%, rgba(0,0,0,.5) 52%, rgba(0,0,0,.18) 74%, transparent 92%)}
+    body::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+      background:radial-gradient(1100px 520px at 100% -12%, rgba(255,120,20,.30), transparent 62%)}
+    .wrap{position:relative;z-index:1;max-width:1410px;margin:0 auto;padding:14px 36px 48px}
+    .hdr{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;margin-bottom:32px}
+    .hdr h1{font-family:'Plus Jakarta Sans',sans-serif;font-size:2.6rem;font-weight:800;letter-spacing:-.8px;display:flex;align-items:center;gap:12px;line-height:1.1}
+    .hdr h1 span{color:var(--acc)}
+    .hdr h1 .star{color:#ff8a1f;font-size:2rem}
+    .greet{color:#e8e8f0;font-size:1.02rem;margin-top:12px}
+    .nav{display:flex;gap:16px;flex-wrap:wrap}
+    .nl{display:inline-flex;align-items:center;gap:10px;padding:14px 26px;font-size:1rem;font-weight:700;color:#fff;text-decoration:none;border-radius:100px;
+      background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(10px);
+      box-shadow:0 8px 20px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.16);transition:transform .2s}
+    .nl:hover{transform:translateY(-1px);border-color:var(--acc)}
+    .nl-primary{background:linear-gradient(135deg,#ff8a1f,#ff5a00);border-color:transparent;
+      box-shadow:0 14px 36px rgba(255,100,0,.62), 0 0 0 1px rgba(255,170,80,.35), inset 0 1px 0 rgba(255,255,255,.35)}
+    .panel{border-radius:34px;padding:30px 28px 28px;
+      background:
+        radial-gradient(560px 280px at 100% 100%, rgba(255,110,10,.14), transparent 70%),
+        linear-gradient(160deg, rgba(255,255,255,.09) 0%, rgba(24,10,5,.66) 36%, rgba(14,6,3,.76) 100%);
+      -webkit-backdrop-filter:blur(22px) saturate(105%);backdrop-filter:blur(22px) saturate(105%);
+      border:1px solid;border-color:rgba(255,255,255,.22) rgba(255,160,70,.30) rgba(255,140,50,.55) rgba(255,255,255,.14);
+      box-shadow:0 34px 80px rgba(0,0,0,.6),0 18px 50px rgba(255,80,0,.18),inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(255,150,50,.5)}
+    .panel-hd{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+    .panel-hd h2{font-family:'Plus Jakarta Sans',sans-serif;font-size:1.7rem;font-weight:800;letter-spacing:-.4px;display:flex;align-items:center;gap:14px}
+    .back{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;color:#fff;text-decoration:none;
+      background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
+    .back:hover{border-color:var(--acc)}
+    .tools{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+    .seg{display:inline-flex;border-radius:100px;padding:4px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)}
+    .seg button{border:0;background:none;color:var(--muted);font-family:inherit;font-weight:700;font-size:.86rem;padding:8px 18px;border-radius:100px;cursor:pointer}
+    .seg button.on{color:#1a0d00;background:linear-gradient(135deg,#ffb23a,#ff8a1f)}
+    .search{height:42px;padding:0 18px;border-radius:100px;color:#fff;font-family:inherit;font-size:.9rem;min-width:200px;
+      background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);outline:none}
+    .search:focus{border-color:var(--acc)}
+    .search::placeholder{color:var(--muted)}
+
+    .attn{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:20px;padding:14px 18px;border-radius:18px;
+      background:rgba(255,92,92,.08);border:1px solid rgba(255,92,92,.3);font-size:.9rem}
+    .attn b{color:#ffb4b4}
+    .chipbtn{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#fff;border-radius:100px;padding:5px 13px;font-size:.8rem;font-weight:600;cursor:pointer;font-family:inherit}
+    .chipbtn:hover{border-color:var(--acc)}
+
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;align-items:stretch}
+    @media(max-width:1150px){.grid{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:700px){.grid{grid-template-columns:1fr}.wrap{padding:12px 14px 36px}.hdr h1{font-size:2rem}}
+    .card{display:flex;flex-direction:column;gap:14px;border-radius:22px;padding:20px 22px;
+      background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.10);
+      box-shadow:0 10px 26px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.10)}
+    .card.hl{border-color:var(--acc);box-shadow:0 0 0 2px rgba(245,166,35,.35)}
+    .c-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+    .c-name{font-family:'Plus Jakarta Sans',sans-serif;font-size:1.3rem;font-weight:800;letter-spacing:-.2px;display:flex;align-items:center;gap:9px}
+    .dot{width:11px;height:11px;border-radius:50%;flex-shrink:0;background:#555}
+    .dot.green{background:var(--grn);box-shadow:0 0 10px rgba(34,211,160,.7)}
+    .dot.amber{background:var(--amb);box-shadow:0 0 10px rgba(255,176,32,.7)}
+    .dot.red{background:var(--red);box-shadow:0 0 10px rgba(255,92,92,.8)}
+    .svc{font-size:.74rem;font-weight:700;color:#ffcf8a;background:rgba(255,160,50,.14);border:1px solid rgba(255,160,50,.3);border-radius:100px;padding:3px 11px;white-space:nowrap}
+    .lbl{font-size:.7rem;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+    .who{display:flex;gap:8px;flex-wrap:wrap}
+    .p{display:inline-flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border-radius:100px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);font-size:.88rem;font-weight:600}
+    .p.soc{border-color:rgba(255,160,50,.4)}
+    .av{position:relative;overflow:hidden;width:26px;height:26px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+      font-weight:800;font-size:.72rem;color:#1a0d00;background:radial-gradient(circle at 35% 28%, #ffc14a, #ff8a00 55%, #f26a00)}
+    .av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+    .stats{display:flex;gap:8px;flex-wrap:wrap}
+    .st{font-size:.76rem;padding:3px 10px;border-radius:8px;background:rgba(255,255,255,.06);color:#ddd}
+    .st.bad{background:rgba(255,92,92,.16);color:#ffb4b4}
+    .st.warn{background:rgba(255,176,32,.16);color:#ffd68a}
+    .note{font-size:.82rem;color:var(--muted)}
+    .reasons{font-size:.8rem;color:#ffb4b4}
+    .c-foot{margin-top:auto;display:flex;justify-content:flex-end}
+    .edit{border:1px solid rgba(255,140,30,.45);color:#ff9a2e;border-radius:100px;padding:6px 15px;font-family:inherit;font-size:.78rem;font-weight:700;cursor:pointer;
+      background:linear-gradient(180deg,rgba(255,130,20,.22),rgba(255,90,0,.10))}
+    .edit:hover{color:#fff}
+    .none{grid-column:1/-1;text-align:center;color:var(--muted);padding:40px 0}
+    .mini{font-size:.86rem;color:#ececf4;display:flex;flex-direction:column;gap:3px}
+    .mini li{list-style:none}
+    .mini li::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#ff9a1a;margin-right:9px;vertical-align:middle}
+    .load{font-size:.8rem;color:var(--muted)}
+    .modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:16px}
+    .modal.on{display:flex}
+    .mbox{width:100%;max-width:460px;border-radius:24px;padding:26px;background:linear-gradient(160deg,#2a140a,#120805);border:1px solid rgba(255,140,50,.45)}
+    .mbox h3{font-family:'Plus Jakarta Sans',sans-serif;font-size:1.3rem;margin-bottom:14px}
+    .mbox label{display:block;font-size:.72rem;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);margin:12px 0 5px}
+    .mbox input,.mbox textarea{width:100%;border-radius:12px;padding:10px 13px;color:#fff;font-family:inherit;font-size:.92rem;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);outline:none}
+    .mbox input:focus,.mbox textarea:focus{border-color:var(--acc)}
+    .mbox textarea{min-height:80px;resize:vertical}
+    .mbtns{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+    .hint{font-size:.76rem;color:var(--muted);margin-top:4px}
+    #toast{position:fixed;bottom:20px;right:20px;background:#1b1b22;border:1px solid rgba(255,255,255,.14);padding:11px 18px;border-radius:12px;font-size:.84rem;display:none;z-index:9999}
+  </style>
+</head>
+<body>
+<div id="toast"></div>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1><span class="star">&#10033;</span> Daily <span>Standup</span></h1>
+      <p class="greet" id="greeting-line">Who looks after which client, and who does the social media.</p>
+    </div>
+    <div class="nav">
+      <a href="projects.html" class="nl">Project Board</a>
+      <a href="leave.html" class="nl">Calendar</a>
+      <a href="dashboard.html" class="nl nl-primary">Dashboard</a>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-hd">
+      <h2>
+        <a class="back" href="standup.html" title="Back to my standup"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></a>
+        Who owns what
+      </h2>
+      <div class="tools">
+        <div class="seg"><button id="v-client" class="on" onclick="setView('client')">By client</button><button id="v-person" onclick="setView('person')">By person</button></div>
+        <input class="search" id="q" placeholder="Search a client or person" oninput="render()"/>
+      </div>
+    </div>
+    <div id="attn"></div>
+    <div class="grid" id="grid"><div class="none">Loading&hellip;</div></div>
+    <p class="load" id="foot" style="margin-top:18px"></p>
+  </div>
+</div>
+
+<div class="modal" id="modal" onclick="if(event.target===this)closeEdit()">
+  <div class="mbox">
+    <h3 id="m-title">Edit</h3>
+    <label>Owner (DM, client servicing)</label><input id="m-dm" maxlength="80"/>
+    <label>Also on updates (co-DM, optional)</label><input id="m-co" maxlength="80"/>
+    <label>Notes (who does the social media)</label>
+    <textarea id="m-notes" maxlength="400"></textarea>
+    <div class="hint">Start the social line with &ldquo;Social media:&rdquo; and use first names, e.g. &ldquo;Social media: Charu does Instagram; Swagata does Facebook&rdquo;. Weekly reminders go to the owner and co-DM.</div>
+    <div class="mbtns"><button class="chipbtn" onclick="closeEdit()">Cancel</button><button class="edit" onclick="saveEdit()">Save</button></div>
+  </div>
+</div>
+
+<script>
+const API = location.hostname === "localhost" || location.hostname === "127.0.0.1" ? "http://localhost:5000" : location.origin;
+const user = JSON.parse(localStorage.getItem("agency_portal_user") || "{}");
+let data = {clients: [], people: [], can_edit: false, live: false};
+let view = "client", editing = "", only = "";
+
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"})[m]); }
+function toast(msg){ const t = document.getElementById("toast"); t.textContent = msg; t.style.display = "block"; setTimeout(() => t.style.display = "none", 3200); }
+function firstOf(n){ return String(n || "").trim().split(/[\s(+,&/]/)[0]; }
+function namesIn(t){ return String(t || "").split(/[+,&/]/).map(x => firstOf(x)).filter(Boolean); }
+function empId(first){ const p = data.people.find(x => x.first.toLowerCase() === String(first).toLowerCase()); return p ? p.emp_id : ""; }
+function chip(first, cls){
+  const id = empId(first);
+  return `<span class="p ${cls || ""}"><span class="av">${esc(first.charAt(0).toUpperCase())}${id ? `<img src="avatars/${esc(id)}.jpg" alt="" onerror="this.remove()">` : ""}</span>${esc(first)}</span>`;
+}
+function setView(v){ view = v; only = ""; document.getElementById("v-client").className = v === "client" ? "on" : ""; document.getElementById("v-person").className = v === "person" ? "on" : ""; render(); }
+function focusClient(name){ view = "client"; only = name; document.getElementById("q").value = name; setView("client"); document.getElementById("q").value = name; render(); }
+
+function statsHtml(l){
+  if (!l) return `<span class="st">no live numbers</span>`;
+  const s = [`<span class="st">${l.this_week} posts this week (${l.live} live)</span>`, `<span class="st">${l.next_week} next week</span>`];
+  if (l.overdue) s.push(`<span class="st bad">${l.overdue} overdue</span>`);
+  if (l.approvals) s.push(`<span class="st warn">${l.approvals} awaiting approval</span>`);
+  if (l.feedback) s.push(`<span class="st warn">${l.feedback} feedback open</span>`);
+  return s.join("");
+}
+
+function clientCard(c){
+  const owners = namesIn(c.dm).concat(namesIn(c.co_dm));
+  const soc = (c.social || []);
+  const l = c.live;
+  const reasons = l && l.reasons && l.reasons.length ? `<div class="reasons">${esc(l.reasons.join(" · "))}</div>` : "";
+  const other = String(c.notes || "").replace(/social media:[^.]*\.?/i, "").trim();
+  return `<div class="card">
+    <div class="c-top"><div class="c-name"><span class="dot ${l ? l.risk : ""}" title="${l ? l.risk : "no live data"}"></span>${esc(c.client)}</div>
+      ${c.service ? `<span class="svc">${esc(c.service)}</span>` : ""}</div>
+    <div><div class="lbl">Owner (client servicing)</div><div class="who">${owners.map(n => chip(n)).join("") || '<span class="note">not set</span>'}</div></div>
+    <div><div class="lbl">Social media</div><div class="who">${soc.length ? soc.map(n => chip(n, "soc")).join("") : '<span class="note">none listed</span>'}</div></div>
+    ${c.performance ? `<div><div class="lbl">Performance (ads)</div><div class="note">${esc(c.performance)}</div></div>` : ""}
+    <div class="stats">${statsHtml(l)}</div>${reasons}
+    ${other ? `<div class="note">${esc(other)}</div>` : ""}
+    ${data.can_edit ? `<div class="c-foot"><button class="edit" onclick="openEdit('${esc(c.client).replace(/'/g, "&#39;")}')">Edit</button></div>` : ""}
+  </div>`;
+}
+
+function personCard(p){
+  const f = p.first.toLowerCase();
+  const mine = data.clients.filter(c => namesIn(c.dm).concat(namesIn(c.co_dm)).some(n => n.toLowerCase() === f));
+  const soc = data.clients.filter(c => (c.social || []).some(n => n.toLowerCase() === f));
+  const risky = mine.filter(c => c.live && c.live.risk !== "green").length;
+  const li = arr => arr.length ? `<ul class="mini">${arr.map(c => `<li><a href="#" style="color:#fff" onclick="focusClient('${esc(c.client).replace(/'/g, "&#39;")}');return false">${esc(c.client)}</a>${c.live && c.live.risk !== "green" ? ` <span class="dot ${c.live.risk}" style="display:inline-block;width:8px;height:8px"></span>` : ""}</li>`).join("")}</ul>` : `<div class="note">none</div>`;
+  return `<div class="card">
+    <div class="c-top"><div class="c-name">${chip(p.first)}</div><span class="svc">${esc(p.title || "")}</span></div>
+    <div><div class="lbl">Manages (${mine.length})</div>${li(mine)}</div>
+    <div><div class="lbl">Does the social media for (${soc.length})</div>${li(soc)}</div>
+    ${risky ? `<div class="reasons">${risky} of their clients need attention</div>` : ""}
+  </div>`;
+}
+
+function render(){
+  const q = document.getElementById("q").value.trim().toLowerCase();
+  const att = document.getElementById("attn");
+  const hot = data.clients.filter(c => c.live && c.live.risk !== "green").sort((a, b) => (a.live.risk === "red" ? 0 : 1) - (b.live.risk === "red" ? 0 : 1));
+  att.innerHTML = view === "client" && hot.length
+    ? `<div class="attn"><b>Needs attention:</b> ${hot.map(c => `<button class="chipbtn" onclick="focusClient('${esc(c.client).replace(/'/g, "&#39;")}')"><span class="dot ${c.live.risk}" style="display:inline-block;width:8px;height:8px;margin-right:6px"></span>${esc(c.client)} (owner ${esc(firstOf(c.dm))})</button>`).join("")}</div>` : "";
+  let html;
+  if (view === "client") {
+    const rows = data.clients.filter(c => !q || (c.client + " " + c.dm + " " + c.co_dm + " " + c.notes + " " + (c.social || []).join(" ")).toLowerCase().includes(q));
+    html = rows.map(clientCard).join("");
+  } else {
+    const rows = data.people.filter(p => !q || (p.name + " " + p.title).toLowerCase().includes(q));
+    html = rows.map(personCard).join("");
+  }
+  document.getElementById("grid").innerHTML = html || `<div class="none">Nothing matches.</div>`;
+  document.getElementById("foot").textContent = data.live ? "Dot colour comes from live CRM data: green = on track, amber = something slipping, red = needs attention now." : "Live CRM numbers are not available right now; ownership is still shown.";
+}
+
+function openEdit(name){
+  const c = data.clients.find(x => x.client === name); if (!c) return;
+  editing = name;
+  document.getElementById("m-title").textContent = "Edit " + name;
+  document.getElementById("m-dm").value = c.dm || "";
+  document.getElementById("m-co").value = c.co_dm || "";
+  document.getElementById("m-notes").value = c.notes || "";
+  document.getElementById("modal").classList.add("on");
+}
+function closeEdit(){ document.getElementById("modal").classList.remove("on"); }
+async function saveEdit(){
+  try {
+    const r = await fetch(`${API}/api/org/clients/${encodeURIComponent(editing)}`, {method: "PUT", headers: {"Content-Type": "application/json"}, credentials: "same-origin",
+      body: JSON.stringify({dm: document.getElementById("m-dm").value, co_dm: document.getElementById("m-co").value, notes: document.getElementById("m-notes").value})});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(j.error || "Could not save."); return; }
+    closeEdit(); toast("Saved."); await load();
+  } catch (e) { toast("Could not save."); }
+}
+
+async function load(){
+  try {
+    const r = await fetch(`${API}/api/org/overview`, {credentials: "same-origin"});
+    if (!r.ok) throw new Error(r.status);
+    data = await r.json();
+    render();
+  } catch (e) {
+    document.getElementById("grid").innerHTML = `<div class="none">Could not load. Please refresh.</div>`;
+  }
+}
+(function greet(){
+  const h = new Date().getHours();
+  const g = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  document.getElementById("greeting-line").textContent = `${g}, ${user.user_name || "there"}! Who looks after which client, and who does the social media.`;
+})();
+load();
+setInterval(load, 120000);
+</script>
+</body>
+</html>

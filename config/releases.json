@@ -216,5 +216,17 @@
       "Days on leave, weekends and public holidays do not count"
     ],
     "how": "Open Lumina or tap Check In before 12 PM. If a late mark is wrong, contact Noorish."
+  },
+  {
+    "id": "2026-12-10-see-who-owns-which-client",
+    "date": "2026-12-10",
+    "title": "See who owns which client",
+    "bullets": [
+      "New 'Who owns what' page on Daily Standup shows each client's owner and who does their social media",
+      "Switch between By client and By person, and search",
+      "Colour dot shows which clients need attention",
+      "Founders and Abhinav can edit owners right on the page"
+    ],
+    "how": "Open Daily Standup and tap 'Who owns what' next to 'View everyone's tasks'."
   }
 ]
