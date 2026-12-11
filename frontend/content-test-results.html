@@ -166,6 +166,7 @@
         <div class="qm"><span class="chip ${st[1]}">${esc(st[0])}</span><span class="chip">${q.used}s of ${q.seconds}s</span>
         ${q.pastes ? `<span class="chip warn">Paste attempts ${q.pastes}</span>` : ''}${q.auto_points != null ? `<span class="chip ok">Auto points: ${q.auto_points}</span>` : ''}${q.suggested != null ? `<span class="chip warn">Suggested score: ${q.suggested}</span>` : ''}</div>
         <div class="at">${ans ? esc(ans) : '<span style="color:var(--muted)">(no answer)</span>'}</div>
+        ${q.id === 'L1' && q.fields && q.fields.layout ? `<div style="margin:10px 0"><div class="rub"><i>Their banner</i></div><img src="${API}/api/content-test-submissions/${s.id}/banner.png" style="max-width:100%;border-radius:8px;border:1px solid var(--border,#444)" alt="Candidate banner"><div class="rub" style="margin-top:8px"><i>The finished banner, for comparison</i></div><img src="${API}/api/content-test-submissions/${s.id}/banner.png?ref=1" style="max-width:100%;border-radius:8px;border:1px solid var(--border,#444)" alt="Finished banner"></div>` : ''}
         ${q.why ? `<div class="rub"><i>Why:</i> ${esc(q.why)}</div>` : ''}
         ${q.rubric ? `<div class="rub"><i>Scorer:</i> ${esc(q.rubric)}</div>` : ''}</div>`;
     });

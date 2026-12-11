@@ -521,6 +521,33 @@ def download_content_test_xlsx(sub_id):
                     headers={"Content-Disposition": f"attachment;filename={safe_name(row[0])}"})
 
 
+@content_test_bp.route("/api/content-test-submissions/<int:sub_id>/banner.png", methods=["GET"])
+def content_test_banner(sub_id):
+    """The banner a designer candidate composed (question L1), drawn on the server. ?ref=1 gives the finished banner."""
+    from flask import Response
+    from routes.auth import _verify_session
+    if not _verify_session(request.cookies.get("session_token", "")):
+        return jsonify({"error": "Unauthorized"}), 403
+    import banner_render
+    if request.args.get("ref"):
+        data = banner_render.reference_png(1000)
+    else:
+        _ensure()
+        conn = get_connection()
+        row = conn.execute("SELECT meta_json FROM content_test_submissions WHERE id=?", (sub_id,)).fetchone()
+        conn.close()
+        data = None
+        if row:
+            for q in (json.loads(row[0] or "{}").get("questions") or []):
+                if q.get("id") == "L1":
+                    layout = banner_render.parse_layout((q.get("fields") or {}).get("layout"))
+                    if layout:
+                        data = banner_render.render_png(layout, 0.6)
+    if not data:
+        return jsonify({"error": "No banner"}), 404
+    return Response(data, mimetype="image/png", headers={"Cache-Control": "private, max-age=300"})
+
+
 @content_test_bp.route("/api/content-test-submissions/<int:sub_id>/resume", methods=["GET"])
 def download_content_test_resume(sub_id):
     from flask import Response
