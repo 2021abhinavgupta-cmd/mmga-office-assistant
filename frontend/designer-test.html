@@ -1655,8 +1655,18 @@ input,textarea{-webkit-user-select:text;user-select:text}
     btn.disabled = true; $('nextTxt').textContent = 'Submitting...';
     try {
       const pl = payload(false, '');
-      const res = await fetch(`${API}/api/content-test`, post(pl));
-      const data = await res.json();
+      // a slow or stalled server must not leave this on "Submitting..." forever: give up after 25 s and try again
+      // (the run id makes a repeat safe, the server treats it as a duplicate)
+      let data = null;
+      for (let i = 0; i < 3 && !data; i++) {
+        try {
+          const ac = new AbortController(), to = setTimeout(() => ac.abort(), 25000);
+          const res = await fetch(`${API}/api/content-test`, Object.assign(post(pl), { signal: ac.signal }));
+          clearTimeout(to);
+          data = await res.json();
+        } catch (_) { $('nextTxt').textContent = 'Still submitting...'; }
+      }
+      if (!data) throw new Error('no response');
       if (data.success) {
         const view = null;
         saveLocal({ state: 'done', view });
