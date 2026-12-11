@@ -43,8 +43,8 @@ T_MARKS = {
 # half a mark when it is one place off, nothing otherwise (an item left unplaced earns nothing).
 RANK_KEY = {
     "D1": ["Understanding the brief and objective", "Research and references", "Concept / creative idea",
-           "Visual aesthetics and design direction", "Brand alignment", "Tools and software selection",
-           "Timeline and deadline", "Execution, review and refinement"],
+           "Timeline and deadline", "Brand alignment", "Visual aesthetics and design direction",
+           "Tools and software selection", "Execution, review and refinement"],
 }
 
 
@@ -95,7 +95,7 @@ RUBRIC = {
     "C9": '3: ideas fit an agency voice (culture, process, work), references show taste, twist not copy. 0: "5 tips for marketing".',
     "C10": '3: ambitious but defensible number, moves are specific, repeatable and fit an agency voice. 0: "post consistently, use hashtags, collaborate".',
     # communication designer test (/mmga-design): read by a person, nothing here is scored automatically
-    "D1": "Order: strong answers put understanding the brief and the objective first, then research/references, concept, brand alignment, aesthetics, execution/review; tools and timeline last. Judge the reasoning, not the exact order. Good: says it changes by project (e.g. deadline-heavy or brand-led work), names a real make-or-break (clarity of idea / knowing the objective). Weak: aesthetics first with no reason, 'all are important'.",
+    "D1": "Order: understanding the brief and objective, research and references, concept / creative idea, timeline and deadline, brand alignment, visual aesthetics and design direction, tools and software selection, execution/review/refinement. Judge the reasoning too: good answers say it changes by project (e.g. deadline-heavy or brand-led work) and name a real make-or-break (clarity of idea / knowing the objective); weak answers put aesthetics first with no reason or say 'all are important'.",
     "V0": "Not scored. Read for taste: specific reasons (a scene, a frame, a performance, a moment) show how they look and listen; 'it is nice' or 'everyone likes it' shows nothing. Use it as a conversation starter in the interview.",
     "V1": "3: three real brands with a specific reason (system, colour, type, consistency, tone), not just 'looks clean' or 'I like it'. Mix of well known and unexpected shows taste. 0: generic reasons.",
     "V2": "3: keeps what works (the idea, the feeling), changes composition, colour, type, story or context for the brand, mentions not copying. 1: only recolours. 0: would recreate it as is.",
