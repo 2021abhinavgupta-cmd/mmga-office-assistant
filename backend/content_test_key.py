@@ -58,6 +58,19 @@ RUBRIC = {
     "C8": "3: the change shows an eye (light, texture, colour, props) and fits the brief. 0: vague or no change.",
     "C9": '3: ideas fit an agency voice (culture, process, work), references show taste, twist not copy. 0: "5 tips for marketing".',
     "C10": '3: ambitious but defensible number, moves are specific, repeatable and fit an agency voice. 0: "post consistently, use hashtags, collaborate".',
+    # communication designer test (/mmga-design): read by a person, nothing here is scored automatically
+    "D1": "Order: strong answers put understanding the brief and the objective first, then research/references, concept, brand alignment, aesthetics, execution/review; tools and timeline last. Judge the reasoning, not the exact order. Good: says it changes by project (e.g. deadline-heavy or brand-led work), names a real make-or-break (clarity of idea / knowing the objective). Weak: aesthetics first with no reason, 'all are important'.",
+    "V1": "3: three real brands with a specific reason (system, colour, type, consistency, tone), not just 'looks clean' or 'I like it'. Mix of well known and unexpected shows taste. 0: generic reasons.",
+    "V2": "3: keeps what works (the idea, the feeling), changes composition, colour, type, story or context for the brand, mentions not copying. 1: only recolours. 0: would recreate it as is.",
+    "M1": "3: sorts by deadline and effort, locks the brief first, builds one system or template, schedules a review before sending, keeps a buffer. 0: 'work fast' or 'stay late'.",
+    "M2": "3: asks the client or lead, researches the brand and competitors, builds a quick mood board and confirms it before designing. 0: starts designing from guesses.",
+    "M3": "3: flags it, tries to bring the idea inside the guidelines, shows the lead both versions and lets the brand decide. 1: drops the idea quietly. 0: ships it anyway.",
+    "I1": "Look for: real tools (Midjourney, Firefly, DALL-E, Leonardo, Flux, ComfyUI, Photoshop generative fill); a structured prompt (subject, setting, camera/lens, lighting, style, mood, aspect ratio); control through reference images, seeds, negative prompts, inpainting, upscaling and finishing in Photoshop. 0: 'type futuristic city'.",
+    "I2": "3: changes the prompt in a structured way, uses reference images or a different model, edits or composites parts instead of restarting, knows when to stop. 0: keeps regenerating the same prompt.",
+    "I3": "3: fixed style prompt or style reference/seed, locked palette and layout system, changes only the concept per piece, same model and settings, final pass in a design tool. 0: ten independent prompts.",
+    "S1": "3: breaks the reference down, recreates the core idea, simplifies or finds another way (stock, 3D, AI, photo), tells the lead early. 0: spends the whole day stuck, or copies badly.",
+    "S2": "3: asks the lead which matters more, checks effort and impact, plans the day and communicates openly. 0: silently drops one, or promises both.",
+    "S3": "3: asks sharp questions, writes the brief back, builds quick rough options and confirms the direction before polishing. 0: guesses and delivers a polished wrong design.",
 }
 
 

@@ -31,6 +31,8 @@ _RESUME_ID = re.compile(r"^[0-9a-f]{32}\.(pdf|docx|doc)$")
 CHUNK = 3400
 # the boss's review copy (/mmga-proof-review): image questions only, never stored or emailed
 REVIEW_FORM_ID = "content_writing_test_review"
+# the communication designer test (/mmga-design): a person reads it, so it is not scored and the candidate sees no result
+DESIGNER_FORM_ID = "communication_designer_test"
 _STATUS_LABEL = {
     "answered": "answered",
     "timed-out": "time ran out (kept what was typed)",
@@ -171,8 +173,9 @@ def build_messages(name, email, attempt, answers, meta, partial):
 XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
-def build_xlsx(name, email, attempt, answers, meta, partial, result=None):
+def build_xlsx(name, email, attempt, answers, meta, partial, result=None, form_id=None):
     """One workbook: a summary block, then one row per question."""
+    designer = form_id == DESIGNER_FORM_ID
     import io
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -197,7 +200,7 @@ def build_xlsx(name, email, attempt, answers, meta, partial, result=None):
     c4 = key.auto_points("C4", (by_id.get("C4") or {}).get("fields"))
 
     ws.merge_cells("A1:K1")
-    ws["A1"] = f"Content writing test: {name}"
+    ws["A1"] = f"{'Communication designer test' if designer else 'Content writing test'}: {name}"
     ws["A1"].font = Font(bold=True, size=15, color="FFFFFF")
     ws["A1"].fill = orange
     ws.row_dimensions[1].height = 28
@@ -211,16 +214,23 @@ def build_xlsx(name, email, attempt, answers, meta, partial, result=None):
                     ("Pillars", f"Attitude {pc(result.get('att'))} · Personality {pc(result.get('pers'))} · Script {pc(result.get('script'))} · "
                                 f"Ideas {pc(result.get('ideas'))} · Execution {pc(result.get('exec'))} · Skill {pc(result.get('skill'))}"),
                     ("How it was scored", f"{src}. A person should confirm before deciding.")]
-    info = res_rows + [("Email", email), ("Attempt", attempt),
-            ("Answered", f"{answered} of {len(qs)}"),
-            ("Times left the tab", tabs), ("Paste / copy attempts", pastes),
-            ("Time used", f"{used // 60}m {used % 60}s"),
+    common = [("Email", email), ("Attempt", attempt),
+              ("Answered", f"{answered} of {len(qs)}"),
+              ("Times left the tab", tabs), ("Paste / copy attempts", pastes),
+              ("Time used", f"{used // 60}m {used % 60}s")]
+    typing = ("Typing speed (Q0)", "n/a" if wpm is None else f"{wpm} words per minute, {acc}% accurate")
+    finished = ("Finished", "Incomplete: " + ((meta or {}).get("reason") or "page was closed") if partial else "Yes, submitted")
+    if designer:
+        info = common + [typing,
+                         ("How to read it", "Nothing is scored automatically. Each row has a 'what to look for' note; read the answers against it. "
+                                            "A person decides."), finished]
+    else:
+        info = res_rows + common + [
             ("Attitude (Section A, automatic)", f"{a_pts} of 15 = {round(a_pts / 15 * 100)}%  (below 60% is a no-hire on attitude)"),
             ("C4 hook pick, automatic", "n/a" if c4 is None else f"{c4} of 2 (the reason needs a person: 0 or 1)"),
-            ("Typing speed (Q0)", "n/a" if wpm is None else f"{wpm} words per minute, {acc}% accurate"),
-            ("How to score the rest", "Sections B and C need a person. " + key.SCALE),
-            ("Finished", "Incomplete: " + ((meta or {}).get("reason") or "page was closed") if partial else "Yes, submitted")]
-    eye = key.eye_score(by_id)
+            typing,
+            ("How to score the rest", "Sections B and C need a person. " + key.SCALE), finished]
+    eye = None if designer else key.eye_score(by_id)
     if eye:
         info.insert(-2, ("Eye test (image picks, automatic)", "{} of {} right (not part of the score)".format(*eye)))
     r = 2
@@ -270,10 +280,13 @@ def safe_name(name):
     return f"Content_test_{base[:40]}.xlsx"
 
 
-def notify(name, email, attempt, answers, meta, partial, sub_id=None, result=None, portfolio="", resume_id="", resume_name=""):
+def notify(name, email, attempt, answers, meta, partial, sub_id=None, result=None, portfolio="", resume_id="", resume_name="",
+           form_id=None):
     """Score the test, keep the result, email the result sheet to the reviewers (no WhatsApp, no client mail)."""
+    designer = form_id == DESIGNER_FORM_ID
+    label = "Communication designer test" if designer else "Content writing test"
     try:
-        if result is None:
+        if result is None and not designer:
             try:
                 result = _score_and_save(sub_id, answers, meta)
             except Exception:
@@ -283,12 +296,12 @@ def notify(name, email, attempt, answers, meta, partial, sub_id=None, result=Non
         if not to:
             logger.warning("content_test: no reviewer email addresses")
             return
-        data = build_xlsx(name, email, attempt, answers, meta, partial, result)
+        data = build_xlsx(name, email, attempt, answers, meta, partial, result, form_id)
         qs = (meta or {}).get("questions") or []
         done = sum(1 for q in qs if q.get("status") in ("answered", "timed-out", "left-page"))
         tabs = sum(1 for q in qs if q.get("status") == "skipped-tab")
         pastes = sum(int(q.get("pastes") or 0) for q in qs)
-        body = (f"{name} has taken the content writing test.\n\n"
+        body = (f"{name} has taken the {label.lower()}.\n\n"
                 + (f"RESULT: {result.get('score')} / 100 — {result.get('verdict')}\n{result.get('reason')}\n\n" if result else "")
                 + f"Email: {email}\n"
                 + (f"Portfolio: {portfolio}\n" if portfolio else "")
@@ -307,7 +320,7 @@ def notify(name, email, attempt, answers, meta, partial, sub_id=None, result=Non
                                  fh.read(), "application/octet-stream"))
             except Exception:
                 logger.warning("content_test: could not attach resume %s", resume_id)
-        mailer.send(to, f"Content writing test: {name}" + (" (incomplete)" if partial else ""), body,
+        mailer.send(to, f"{label}: {name}" + (" (incomplete)" if partial else ""), body,
                     reply_to=email, from_name="Lumina", attachments=atts)
         logger.info("content_test: emailed result for %s to %s", name, to)
     except Exception:
@@ -400,12 +413,12 @@ def submit_content_test():
             conn.close()
         # a finished test is scored now so the candidate can see the result; the reviewers get the sheet in the background
         result = None
-        if not partial:
+        if not partial and form_id != DESIGNER_FORM_ID:
             try:
                 result = _score_and_save(sub_id, answers, meta)
             except Exception:
                 logger.exception("content_test: scoring failed")
-        threading.Thread(target=notify, args=(name, email, attempt, answers, meta, partial, sub_id, result, portfolio, resume_id, resume_name),
+        threading.Thread(target=notify, args=(name, email, attempt, answers, meta, partial, sub_id, result, portfolio, resume_id, resume_name, form_id),
                          daemon=True).start()
         out = {"success": True}
         if result:
@@ -496,7 +509,7 @@ def download_content_test_xlsx(sub_id):
         saved = json.loads(row[6]) if row[6] else None
     except Exception:
         saved = None
-    data = build_xlsx(row[0], row[1], attempt, json.loads(row[2] or "{}"), json.loads(row[3] or "{}"), bool(row[4]), saved)
+    data = build_xlsx(row[0], row[1], attempt, json.loads(row[2] or "{}"), json.loads(row[3] or "{}"), bool(row[4]), saved, row[5])
     return Response(data, mimetype=XLSX_MIME,
                     headers={"Content-Disposition": f"attachment;filename={safe_name(row[0])}"})
 
