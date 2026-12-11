@@ -24,6 +24,9 @@ T_KEY = {"T1": "q7m2", "T2": "b5t6", "T3": "n2w8", "T4": "z6j5", "T5": "m8v2",
          "T7": "v6c2", "T8": "e4n7", "T9": "r2y8", "T10": "g8h2",
          # designer test "Craft" pairs (same content, two layouts; something small is off in the other one)
          "E1": "e2p7", "E2": "k4t3", "E3": "c4g3", "E4": "u6c1", "E5": "w7f6", "E6": "k1g4"}
+# Graded image questions: {question id: {image file: marks}} (4 options = 3,2,1,0; 3 options = 2,1,0).
+# An id here overrides T_KEY: the pick earns that image's marks. Filled in from the reviewer's marking.
+T_MARKS = {}
 
 SCALE = "0 missing, generic or blames others. 1 fine, anyone could have written it. 2 specific and theirs. 3 specific and surprising."
 
@@ -97,17 +100,20 @@ def auto_points(qid, fields):
     if qid == "C4":
         c = f.get("choice")
         return C4_PICK.get(str(c), 0) if c is not None else 0
+    if qid in T_MARKS:
+        return T_MARKS[qid].get(f.get("pick"), 0)
     if qid in T_KEY:
         return 1 if f.get("pick") == T_KEY[qid] else 0
     return None
 
 
 def eye_score(by_id):
-    """(right picks, questions asked) on the A/B image questions; None for tests taken without them."""
-    asked = [i for i in T_KEY if i in by_id]
+    """(marks earned, marks possible) on the image questions; None for tests taken without them."""
+    asked = [i for i in list(T_MARKS) + [k for k in T_KEY if k not in T_MARKS] if i in by_id]
     if not asked:
         return None
-    return sum(auto_points(i, (by_id.get(i) or {}).get("fields")) for i in asked), len(asked)
+    top = lambda i: max(T_MARKS[i].values()) if i in T_MARKS else 1
+    return sum(auto_points(i, (by_id.get(i) or {}).get("fields")) for i in asked), sum(top(i) for i in asked)
 
 
 B_IDS = ["B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9"]

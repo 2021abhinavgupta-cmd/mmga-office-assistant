@@ -233,7 +233,7 @@ def build_xlsx(name, email, attempt, answers, meta, partial, result=None, form_i
             ("How to score the rest", "Sections B and C need a person. " + key.SCALE), finished]
     eye = key.eye_score(by_id)
     if eye:
-        info.insert(-2, ("Eye test (image picks, automatic)", "{} of {} right (not part of the score)".format(*eye)))
+        info.insert(-2, ("Eye test (image picks, automatic)", "{} of {} marks (not part of the score)".format(*eye)))
     r = 2
     for k, v in info:
         ws.cell(r, 1, k).font = Font(bold=True)

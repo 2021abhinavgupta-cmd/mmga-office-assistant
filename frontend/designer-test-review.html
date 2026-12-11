@@ -1751,7 +1751,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
       if (data.success) {
         const view = null;
         saveLocal({ state: 'done', view });
-        showThanks(data.eye ? `Image picks right: ${data.eye}. Review copy, nothing was saved.` : 'Review copy, nothing was saved.', view);
+        showThanks(data.eye ? `Image marks: ${data.eye}. Review copy, nothing was saved.` : 'Review copy, nothing was saved.', view);
       } else if (data.taken) {
         saveLocal({ state: 'done' });
         showThanks('This email has already taken the test, so this attempt was not counted.');
