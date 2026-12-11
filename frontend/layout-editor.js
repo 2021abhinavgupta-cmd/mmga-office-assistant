@@ -13,14 +13,14 @@
     '.ct-cvgo:hover:not(:disabled){background:#fe8e1c}',
     '.ct-cvgo:disabled{opacity:.5;cursor:default}',
     '.ct-cvnote{margin:0;color:#5e5e5e;font-size:.85rem;line-height:1.4}',
-    '.lx-ov{position:fixed;inset:0;z-index:20000;display:flex;flex-direction:column;background:#e9e9ee;color:#141414;font:14px/1.3 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}',
+    '.lx-ov{position:fixed;inset:0;z-index:20000;display:flex;flex-direction:column;background:#e9e9ee;color:#141414;font:12px/1.3 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}',
     '.lx-ov *{box-sizing:border-box}',
     '.lx-top{flex:none;display:flex;align-items:center;gap:8px;padding:10px 14px;background:#141414;color:#fff;flex-wrap:wrap}',
-    '.lx-top b{font-size:15px}',
+    '.lx-top b{font-size:13px}',
     '.lx-clock{padding:5px 12px;border-radius:99px;background:#fe8e1c;color:#141414;font-weight:800;font-variant-numeric:tabular-nums}',
     '.lx-clock.warn{background:#d92d20;color:#fff}',
     '.lx-sp{flex:1}',
-    '.lx-b{padding:7px 12px;border:1px solid #cfcfd6;border-radius:8px;background:#fff;color:#141414;font:600 13px/1 inherit;cursor:pointer;white-space:nowrap}',
+    '.lx-b{padding:6px 10px;border:1px solid #cfcfd6;border-radius:8px;background:#fff;color:#141414;font:600 12px/1 inherit;cursor:pointer;white-space:nowrap}',
     '.lx-b:hover:not(:disabled){background:#f1f1f4;border-color:#9a9aa6}',
     '.lx-b:disabled{opacity:.4;cursor:default}',
     '.lx-b.on{background:#141414;color:#fff;border-color:#141414}',
@@ -42,7 +42,7 @@
     '.lx-row.dropafter{box-shadow:0 3px 0 #8b3dff}',
     '.lx-th{grid-row:1/3;width:46px;height:36px;border-radius:5px;background:#e4e4ea center/contain no-repeat}',
     '.lx-rb{display:flex;gap:4px}',
-    '.lx-nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600}',
+    '.lx-nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:600}',
     '.lx-mini{flex:none;padding:3px 6px;border:1px solid #d6d6dc;border-radius:6px;background:#fff;font:600 11px/1 inherit;color:#141414;cursor:pointer}',
     '.lx-mini.on{background:#141414;color:#fff;border-color:#141414}',
     '.lx-lh{padding:8px 12px 12px;border-top:1px solid #eee;color:#5e5e5e;font-size:12px;line-height:1.45}',
@@ -128,7 +128,7 @@
     /* ---------- the small card in the question ---------- */
     host.innerHTML = '<div class="ct-cvbox"><div class="ct-cvprev"><div class="lx-pv"></div></div>' +
       '<button type="button" class="ct-cvgo">Open the editor</button>' +
-      '<p class="ct-cvnote">Opens full screen. Move, resize, rotate, flip, lock and layer the pieces, like Canva. Your clock keeps running up there. Press Done to come back here.</p></div>';
+      '<p class="ct-cvnote">Opens full screen. Move, resize, rotate, flip, lock and layer the pieces, like Canva. Your clock keeps running up there. Press Done to come back, then Next.</p></div>';
     var pv = host.querySelector('.lx-pv'), goBtn = host.querySelector('.ct-cvgo');
     function paintPreview() {
       var w = host.querySelector('.ct-cvprev').clientWidth || 520, s = w / CW;
@@ -177,6 +177,7 @@
       document.removeEventListener('pointercancel', onUp); document.removeEventListener('keydown', onKey, true);
       window.removeEventListener('resize', layout);
       ov.remove(); ov = null; drag = null; els = {}; selEl = null; paintPreview();
+      if (host._cv) host._cv.opened = true; document.dispatchEvent(new Event('lxclosed'));
     }
     function tickClock() {
       if (!ov) return;
@@ -443,7 +444,7 @@
 
     /* ---------- public bits the test engine uses ---------- */
     host._cv = {
-      json: json, summary: summary, open: open,
+      json: json, summary: summary, open: open, opened: false,
       lock: function () { locked = true; close(); goBtn.disabled = true; goBtn.textContent = 'Time is up'; host.classList.add('locked'); },
       reset: function () { reset(); }
     };

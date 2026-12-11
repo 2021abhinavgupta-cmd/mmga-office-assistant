@@ -548,6 +548,7 @@ textarea.q-input{min-height:110px;resize:vertical;line-height:1.5}
 .ct-timer small{font-family:var(--f-sans);font-size:1.1rem;color:rgb(255 255 255/.75);letter-spacing:.02em}
 .ct-timer.warn{background:#d92d20;border-color:#ff8a80;animation:ct-pulse 1s ease-in-out infinite}
 @keyframes ct-pulse{50%{box-shadow:0 0 0 5px rgb(217 45 32/.16)}}
+.jr.flat.single .jr-qs .q-group.ct-long label,.jr-qs .q-group.ct-long label{font-size:clamp(13px,1.15vw,16px)!important;font-weight:500!important;line-height:1.45!important}
 .ct-modal{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:18px;background:rgb(20 20 20/.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .ct-modal[hidden]{display:none}
 .ct-modal-card{width:100%;max-width:540px;max-height:calc(100dvh - 36px);overflow:auto;background:var(--page);border:1px solid var(--line-box);border-radius:24px;padding:clamp(22px,4vw,34px);box-shadow:0 30px 80px -30px rgb(20 20 20/.5)}
@@ -1080,7 +1081,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
         const input = eye ? `<div class="ct-body ct-eyebody${q.wide ? ' ct-wide' : ''}">${abHtml}${imgHtml}<div class="ct-eyef">${fieldHtml}</div></div>` : `<div class="ct-body${fl.length === 1 && !q.opts && !q.rank && !q.tiles && !q.split && !q.canvas ? ' one' : ''}">${optHtml}${rankHtml}${tileHtml}${splitHtml}${cvHtml}${fieldHtml}</div>`;
         const hp = q.hint ? String(q.hint).split(' Example: ') : null;
         const hint = hp ? `<p class="q-hint" id="${id}_h">${esc(hp[0])}${hp[1] ? `<span class="q-ex"><b>Example:</b> ${esc(hp[1])}</span>` : ''}</p>` : '';
-        return `<div class="q-group${j === 0 ? ' on' : ''}${eye ? ' ct-eye' : ''}" data-q="${j}" data-id="${esc(q.id)}"><label${firstId ? ` for="${firstId}"` : ''}><span class="qn">Question ${pad(j + 1)} of ${pad(count)} · ${q.seconds} sec</span><span>${noWidow(q.label)}${q.reference_link ? ` <a href="${esc(q.reference_link)}" target="_blank" rel="noopener">Link</a>` : ''}</span></label>${input}${hint}</div>`;
+        return `<div class="q-group${j === 0 ? ' on' : ''}${eye ? ' ct-eye' : ''}${String(q.label || '').length > 170 ? ' ct-long' : ''}" data-q="${j}" data-id="${esc(q.id)}"><label${firstId ? ` for="${firstId}"` : ''}><span class="qn">Question ${pad(j + 1)} of ${pad(count)} · ${q.seconds} sec</span><span>${noWidow(q.label)}${q.reference_link ? ` <a href="${esc(q.reference_link)}" target="_blank" rel="noopener">Link</a>` : ''}</span></label>${input}${hint}</div>`;
       }).join('');
       return `<div class="jr-item" data-i="${k}" role="group" aria-roledescription="spread" aria-label="${esc(s.title)}, section ${k + 2} of ${total}">
         <div class="jr-page" data-side="l"><div class="jr-pg jr-left">
@@ -1293,7 +1294,8 @@ input,textarea{-webkit-user-select:text;user-select:text}
     moveMarker(i);
     const qLast = i > 0 && qpos[k] === sections[k].qs.length - 1;
     $('backWrap').style.visibility = 'hidden';
-    $('nextTxt').innerHTML = i === n - 1 && qLast ? 'Submit test' : (i === 0 ? 'Begin test ' : 'Next ') + NEXT_ARROW;
+    let needEd = false; if (i > 0) { const cq = qAt(k, qpos[k]), g = cq && cq.canvas && grpOf(cq), ch = g && g.querySelector('.ct-cv'); needEd = !!(ch && ch._cv && !ch._cv.opened); }
+    $('nextTxt').innerHTML = needEd ? 'Open editor' : i === n - 1 && qLast ? 'Submit test' : (i === 0 ? 'Begin test ' : 'Next ') + NEXT_ARROW;
     $('count').textContent = i === 0 ? `Step 1 of ${n}` : `Section ${i + 1} of ${n} · Question ${qpos[k] + 1} of ${sections[k].qs.length}`;
     $('q-title').textContent = steps[i].title;
     const total = questions.length + 2;
@@ -1308,6 +1310,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     if (d < 0) return;
     // a double-click (or a held Ctrl+Enter) must not burn through the next question the moment it opens
     if (d > 0 && T.key && Date.now() - T.startedAt < 1200) return;
+    if (d > 0 && T.key && !T.auto) { const cq = qAt(...T.key.split(':').map(Number)), ch = cq && cq.canvas && document.querySelector('.ct-cv[data-q="' + cq.id + '"]') || (cq && cq.canvas && grpOf(cq) && grpOf(cq).querySelector('.ct-cv')); if (ch && ch._cv && !ch._cv.opened) { ch._cv.open(); return; } }
     if (d > 0 && T.key && !T.auto) {     // answers are mandatory: only the timer or leaving the page may move on without one
       const [k0, j0] = T.key.split(':').map(Number), q0 = qAt(k0, j0);
       if (q0 && !hasAnswer(q0)) { showToast('Please answer this question first. Every question is required.', true); return; }
@@ -1795,7 +1798,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
       const opts = !q.opts ? null : q.fixed ? q.opts.slice() : q.opts.slice().sort(() => Math.random() - .5);
       const rank = !q.rank ? null : q.rank.slice().sort(() => Math.random() - .5);
       const ab = !q.ab ? null : q.ab.slice().sort(() => Math.random() - .5);
-      return Object.assign({}, q, { seconds: q.t || q.seconds || 60, section: sec, label: text, variant: v, fields, opts, rank, ab });
+      return Object.assign({}, q, { tabok: true, seconds: q.t || q.seconds || 60, section: sec, label: text, variant: v, fields, opts, rank, ab });
     });
     renderQuestions();
     loading.style.display = 'none';
@@ -1808,6 +1811,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 
   $('backBtn').addEventListener('click', () => go(-1));
   $('nextBtn').addEventListener('click', () => go(1));
+  document.addEventListener('lxclosed', () => updateChrome());
   $('discovery-form').addEventListener('submit', (e) => { e.preventDefault(); go(1); });
   $('discovery-form').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.isComposing) return;
