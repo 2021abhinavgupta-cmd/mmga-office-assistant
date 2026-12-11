@@ -1065,7 +1065,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
           const ph = esc(f.placeholder || (fl.length === 1 ? 'Type your answer here...' : ''));
           const mx = f.max ? ` maxlength="${Number(f.max)}"` : '';
           const paste = f.allow ? ' data-paste="on"' : '';
-          const box = f.multi
+          const box = f.file
+            ? `<input type="file" id="${fid}_file" class="q-input ct-fileinp" accept="image/*,.jpg,.jpeg,.png,.webp,.gif"><input type="hidden" id="${fid}" class="ct-f" data-k="${esc(f.k)}"><div class="ct-fstat" style="font-size:13px;margin-top:6px;color:var(--muted)"></div>`
+            : f.multi
             ? `<textarea id="${fid}" class="q-input ct-f" data-k="${esc(f.k)}" rows="${f.rows || 3}" placeholder="${ph}"${mx}${paste} ${off}></textarea>`
             : `<input type="text" id="${fid}" class="q-input ct-f" data-k="${esc(f.k)}" placeholder="${ph}"${mx}${paste} ${off}>`;
           const star = f.star ? `<button type="button" class="ct-f ct-pick ct-star" role="radio" aria-checked="false" data-grp="star_${esc(q.id)}" data-k="star" data-v="${esc(f.k)}"><i></i>I'd shoot this one</button>` : '';
@@ -1194,6 +1196,25 @@ input,textarea{-webkit-user-select:text;user-select:text}
       else { st.style.color = '#ff6b6b'; st.textContent = d.error || 'Upload failed. Try again, or add a portfolio link.'; $('resume_file').value = ''; }
     } catch (_) { st.style.color = '#ff6b6b'; st.textContent = 'Upload failed. Try again, or add a portfolio link.'; $('resume_file').value = ''; }
     RES.busy = false; syncDetails();
+  });
+
+  // image upload field (an uploaded picture instead of a link): sends the file, keeps its address as the answer
+  document.addEventListener('change', async (e) => {
+    const inp = e.target.closest && e.target.closest('.ct-fileinp'); if (!inp) return;
+    const wrap = inp.closest('.ct-fld'), hid = wrap.querySelector('input.ct-f'), st = wrap.querySelector('.ct-fstat');
+    const f = inp.files[0]; hid.value = '';
+    if (!f) { st.textContent = ''; return; }
+    if (!/\.(jpe?g|png|webp|gif)$/i.test(f.name)) { st.style.color = '#ff6b6b'; st.textContent = 'Please choose a JPG, PNG, WEBP or GIF picture.'; inp.value = ''; return; }
+    if (f.size > 8 * 1024 * 1024) { st.style.color = '#ff6b6b'; st.textContent = 'That picture is over 8 MB.'; inp.value = ''; return; }
+    st.style.color = 'var(--muted)'; st.textContent = 'Uploading...'; inp.disabled = true;
+    try {
+      const fd = new FormData(); fd.append('image', f);
+      const r = await fetch(`${API}/api/content-test-image`, { method: 'POST', body: fd });
+      const d = await r.json();
+      if (d.success) { hid.value = location.origin + d.url; st.style.color = '#3ecf8e'; st.textContent = 'Uploaded: ' + (d.name || f.name); }
+      else { st.style.color = '#ff6b6b'; st.textContent = d.error || 'Upload failed. Try again.'; inp.value = ''; }
+    } catch (_) { st.style.color = '#ff6b6b'; st.textContent = 'Upload failed. Try again.'; inp.value = ''; }
+    inp.disabled = false;
   });
   $('portfolio_url').addEventListener('input', () => syncDetails());
   function syncDetails() {
@@ -1411,6 +1432,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     const g = grpOf(q); if (!g) return;
     g.querySelectorAll('.ct-f').forEach(el => { if (el.classList.contains('ct-pick')) el.disabled = true; else el.readOnly = true; });
     g.querySelectorAll('.ct-mv').forEach(b => { b.disabled = true; });
+    g.querySelectorAll('.ct-fileinp').forEach(b => { b.disabled = true; });
     g.querySelectorAll('.ct-rank').forEach(r => r.classList.add('locked'));
     g.querySelectorAll('.ct-cv').forEach(c => { if (c._cv) c._cv.lock(); });
   }

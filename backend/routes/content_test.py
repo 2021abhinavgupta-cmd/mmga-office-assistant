@@ -130,6 +130,48 @@ def upload_content_test_resume():
     return jsonify({"success": True, "resume_id": rid, "name": _clean(os.path.basename(f.filename), 120)})
 
 
+_IMG_SIGS = {".jpg": (b"\xff\xd8\xff",), ".jpeg": (b"\xff\xd8\xff",), ".png": (b"\x89PNG",),
+             ".gif": (b"GIF8",), ".webp": (b"RIFF",)}
+_IMG_ID = re.compile(r"^[0-9a-f]{32}\.(jpg|jpeg|png|gif|webp)$")
+IMAGE_MAX_BYTES = 8 * 1024 * 1024
+
+
+def _image_dir():
+    d = os.path.join(os.path.dirname(os.path.abspath(db.DB_PATH)), "content_test_images")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+@content_test_bp.route("/api/content-test-image", methods=["POST"])
+@limiter.limit("20 per minute")
+def upload_content_test_image():
+    """Public: a candidate uploads a picture (jpg/png/webp/gif, up to 8 MB) as an answer. Returns its address."""
+    f = request.files.get("image")
+    if not f or not f.filename:
+        return jsonify({"success": False, "error": "Choose a picture"}), 400
+    ext = os.path.splitext(f.filename)[1].lower()
+    if ext not in _IMG_SIGS:
+        return jsonify({"success": False, "error": "Picture must be a JPG, PNG, WEBP or GIF file"}), 400
+    data = f.read(IMAGE_MAX_BYTES + 1)
+    if len(data) > IMAGE_MAX_BYTES:
+        return jsonify({"success": False, "error": "Picture must be 8 MB or smaller"}), 413
+    if not any(data.startswith(m) for m in _IMG_SIGS[ext]) or (ext == ".webp" and data[8:12] != b"WEBP"):
+        return jsonify({"success": False, "error": "That file does not look like a real " + ext[1:].upper()}), 400
+    iid = secrets.token_hex(16) + ext
+    with open(os.path.join(_image_dir(), iid), "wb") as out:
+        out.write(data)
+    return jsonify({"success": True, "url": "/api/content-test-image/" + iid, "name": _clean(os.path.basename(f.filename), 120)})
+
+
+@content_test_bp.route("/api/content-test-image/<iid>", methods=["GET"])
+def get_content_test_image(iid):
+    """The uploaded picture; the address is an unguessable id, so the reviewers' link opens without a login."""
+    from flask import send_from_directory, abort
+    if not _IMG_ID.match(iid):
+        abort(404)
+    return send_from_directory(_image_dir(), iid)
+
+
 def _clean(v, n):
     return re.sub(r"\s+", " ", str(v or "")).strip()[:n]
 

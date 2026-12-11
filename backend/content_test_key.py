@@ -39,6 +39,26 @@ T_MARKS = {
     "E6": {"k1g4": 1, "b1l8": 0},
 }
 
+# Ranking questions: the owner's correct order, most important first. 1 mark for an item in its place,
+# half a mark when it is one place off, nothing otherwise (an item left unplaced earns nothing).
+RANK_KEY = {
+    "D1": ["Understanding the brief and objective", "Research and references", "Concept / creative idea",
+           "Visual aesthetics and design direction", "Brand alignment", "Tools and software selection",
+           "Timeline and deadline", "Execution, review and refinement"],
+}
+
+
+def rank_points(qid, order):
+    key = RANK_KEY[qid]
+    got = [str(x).strip().lower() for x in (order or [])]
+    pts = 0.0
+    for i, item in enumerate(key):
+        if item.lower() in got:
+            d = abs(got.index(item.lower()) - i)
+            pts += 1.0 if d == 0 else 0.5 if d == 1 else 0.0
+    return pts
+
+
 SCALE = "0 missing, generic or blames others. 1 fine, anyone could have written it. 2 specific and theirs. 3 specific and surprising."
 
 RUBRIC = {
@@ -113,6 +133,8 @@ def auto_points(qid, fields):
     if qid == "C4":
         c = f.get("choice")
         return C4_PICK.get(str(c), 0) if c is not None else 0
+    if qid in RANK_KEY:
+        return rank_points(qid, f.get("order"))
     if qid in T_MARKS:
         return T_MARKS[qid].get(f.get("pick"), 0)
     if qid in T_KEY:
@@ -122,10 +144,10 @@ def auto_points(qid, fields):
 
 def eye_score(by_id):
     """(marks earned, marks possible) on the image questions; None for tests taken without them."""
-    asked = [i for i in list(T_MARKS) + [k for k in T_KEY if k not in T_MARKS] if i in by_id]
+    asked = [i for i in list(T_MARKS) + list(RANK_KEY) + [k for k in T_KEY if k not in T_MARKS] if i in by_id]
     if not asked:
         return None
-    top = lambda i: max(T_MARKS[i].values()) if i in T_MARKS else 1
+    top = lambda i: len(RANK_KEY[i]) if i in RANK_KEY else max(T_MARKS[i].values()) if i in T_MARKS else 1
     return sum(auto_points(i, (by_id.get(i) or {}).get("fields")) for i in asked), sum(top(i) for i in asked)
 
 
@@ -134,10 +156,13 @@ def image_rows(qs):
     out = []
     for q in qs or []:
         qid, f = q.get("id"), q.get("fields") or {}
-        if qid not in T_MARKS and qid not in T_KEY and not (q.get("ab") and "pick" in f):
+        if qid not in T_MARKS and qid not in T_KEY and qid not in RANK_KEY and not (q.get("ab") and "pick" in f):
             continue
         pick = f.get("pick") or ""
-        if qid in T_MARKS:
+        if qid in RANK_KEY:
+            pick = " > ".join(f.get("order") or [])
+            best, top = " > ".join(RANK_KEY[qid]), len(RANK_KEY[qid])
+        elif qid in T_MARKS:
             best, top = max(T_MARKS[qid], key=T_MARKS[qid].get), max(T_MARKS[qid].values())
         elif qid in T_KEY:
             best, top = T_KEY[qid], 1
