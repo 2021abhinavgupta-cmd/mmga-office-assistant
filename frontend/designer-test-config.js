@@ -17,6 +17,8 @@ window.CONTENT_TEST = {
 
     { id: 'V1', sec: 'V', t: 90, prompt: 'Name 3 brands you think have a really good visual identity. Why?', fields: [{ k: 'b1', label: 'Brand 01, and why', multi: true, rows: 2 }, { k: 'b2', label: 'Brand 02, and why', multi: true, rows: 2 }, { k: 'b3', label: 'Brand 03, and why', multi: true, rows: 2 }] },
     { id: 'V2', sec: 'V', t: 90, prompt: 'I give you a reference and ask you to create something similar. How would you make it your own?', fields: [{ k: 'text', multi: true, rows: 6, placeholder: 'Type it out. First instinct.' }] },
+    { id: 'T7', sec: 'V', t: 40, prompt: 'A billboard on a busy road. People get three seconds from a moving auto. Which one goes up?', ab: ['/taste/v6c2.jpg', '/taste/s9w4.jpg', '/taste/x1d8.jpg', '/taste/l3k5.jpg'], wide: true, fields: [{ k: 'reason', label: 'Why, in one line', max: 160 }] },
+    { id: 'T5', sec: 'V', t: 40, prompt: 'The brief says: "Premium, quiet, gift-worthy candles." Which grid fits it?', ab: ['/taste/m8v2.jpg', '/taste/t4g9.jpg', '/taste/e7b2.jpg', '/taste/j9q6.jpg'], fields: [{ k: 'reason', label: 'Why, in one line', max: 160 }] },
 
     { id: 'M1', sec: 'M', t: 90, prompt: 'You have 5 creatives to deliver by end of day. How would you plan your workflow without compromising quality?', fields: [{ k: 'text', multi: true, rows: 6, placeholder: 'Type it out. First instinct.' }] },
     { id: 'M2', sec: 'M', t: 90, prompt: "You're given a brief for a social media campaign, but the client hasn't shared any visual references. What would you do before starting?", fields: [{ k: 'text', multi: true, rows: 6, placeholder: 'Type it out. First instinct.' }] },

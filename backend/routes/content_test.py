@@ -33,6 +33,7 @@ CHUNK = 3400
 REVIEW_FORM_ID = "content_writing_test_review"
 # the communication designer test (/mmga-design): a person reads it, so it is not scored and the candidate sees no result
 DESIGNER_FORM_ID = "communication_designer_test"
+DESIGNER_REVIEW_FORM_ID = "communication_designer_test_review"   # /mmga-design-review: never stored or emailed
 _STATUS_LABEL = {
     "answered": "answered",
     "timed-out": "time ran out (kept what was typed)",
@@ -230,7 +231,7 @@ def build_xlsx(name, email, attempt, answers, meta, partial, result=None, form_i
             ("C4 hook pick, automatic", "n/a" if c4 is None else f"{c4} of 2 (the reason needs a person: 0 or 1)"),
             typing,
             ("How to score the rest", "Sections B and C need a person. " + key.SCALE), finished]
-    eye = None if designer else key.eye_score(by_id)
+    eye = key.eye_score(by_id)
     if eye:
         info.insert(-2, ("Eye test (image picks, automatic)", "{} of {} right (not part of the score)".format(*eye)))
     r = 2
@@ -386,7 +387,7 @@ def submit_content_test():
         resume_name = _clean(data.get("resume_name"), 120) if resume_id else ""
         if not resume_id and not portfolio:
             return jsonify({"success": False, "error": "Add your resume or a portfolio link"}), 400
-        if form_id == REVIEW_FORM_ID:
+        if form_id in (REVIEW_FORM_ID, DESIGNER_REVIEW_FORM_ID):
             import content_test_key as key
             eye = key.eye_score({q.get("id"): q for q in meta.get("questions") or []})
             return jsonify({"success": True, "eye": "{} of {}".format(*eye) if eye else ""})

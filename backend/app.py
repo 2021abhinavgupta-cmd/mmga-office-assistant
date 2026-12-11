@@ -205,6 +205,13 @@ def serve_mmga_design():
     from flask import send_from_directory
     return send_from_directory(FRONTEND_DIR, "designer-test.html")
 
+@app.route("/mmga-design-review")
+@app.route("/mmga-design-review/")
+def serve_mmga_design_review():
+    # review copy of the designer test: nothing is stored or emailed
+    from flask import send_from_directory
+    return send_from_directory(FRONTEND_DIR, "designer-test-review.html")
+
 @app.route("/<path:filename>")
 def serve_frontend(filename):
     from flask import send_from_directory

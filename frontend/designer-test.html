@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MMGA Proof · Communication Designer</title>
-  <meta property="og:title" content="MMGA Proof · Communication Designer" />
+  <meta property="og:title" content="MMGA Proof" />
   <meta property="og:site_name" content="MMGA Proof" />
   <meta name="twitter:title" content="MMGA Proof" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -314,6 +314,11 @@ textarea.q-input{min-height:110px;resize:vertical;line-height:1.5}
 /* flat: no book, only the question on the page background */
 .jr.flat .jr-page,.jr.flat .jr-item.on .jr-page{background:transparent!important;box-shadow:none!important;border-radius:0!important}
 .jr.flat .jr-gutter,.jr.flat .jr-shade,.jr.flat .jr-floor{display:none}
+/* during the test only Next stays under the question: no dots, no counters; the question area is wider */
+.jr.flat .jr-pager,.q-form[data-mode=journal] .q-count,.q-form[data-mode=journal] #backWrap{display:none}
+.q-form[data-mode=journal] .q-nav{position:fixed;right:44px;bottom:26px;width:auto;margin:0;padding:0;z-index:30}
+.app[data-scene=form]:has(.q-form[data-mode=journal]) .kln-bar{display:none}
+.jr.flat.single .jr-page[data-side=r]{width:min(94vw,1360px);left:calc(min(94vw,1360px)/-2)}
 /* left page: what the section is */
 .jr-left{padding:calc(var(--jw)*.042) calc(var(--jw)*.04) calc(var(--jw)*.036);user-select:none;-webkit-user-select:none;
   background-image:linear-gradient(to right,transparent 13px,rgb(30 20 50/.035) 0),linear-gradient(to bottom,transparent 13px,rgb(30 20 50/.035) 0);background-size:14px 14px}
@@ -398,6 +403,26 @@ textarea.q-input{min-height:110px;resize:vertical;line-height:1.5}
 .ct-mv{flex:none;width:34px;height:34px;border:1px solid var(--line-box);border-radius:10px;background:#faf8f3;cursor:pointer;font-size:1rem;line-height:1}
 .ct-mv:disabled{opacity:.4;cursor:default}
 .ct-tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ct-ab{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:10px}
+.ct-abw{position:relative;min-width:0}
+.ct-abp{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px;width:100%;height:100%;padding:8px;border:1px solid var(--line-box);border-radius:13px;background:#faf8f3}
+.ct-abp img,.ct-single img{display:block;max-width:100%;max-height:max(190px,calc(100vh - 322px));border-radius:8px}
+.q-group .ct-body.ct-eyebody{display:grid;grid-template-columns:minmax(0,1fr) 230px;align-items:start;gap:16px}
+.q-group.ct-eye>label>span:not(.qn){font-size:1.25rem!important;line-height:1.35!important;max-width:none!important}
+.q-group.ct-eye>label{margin-bottom:10px!important}
+.ct-eyef{display:flex;flex-direction:column;gap:12px}
+.ct-abp span{font-size:.85rem;font-weight:600;align-self:flex-start;padding-left:4px}
+.q-group .ct-body.ct-eyebody.ct-wide{grid-template-columns:minmax(0,1fr)}
+.ct-wide .ct-eyef{width:min(640px,100%)}
+.ct-abp[aria-checked=true]{border-color:var(--heat-1);box-shadow:0 0 0 3px rgb(254 142 28/.2)}
+.ct-abp[aria-checked=true] span{color:var(--heat-1)}
+.ct-single{justify-self:center;align-self:start;position:relative}
+/* a full phone screen is tall: Zoom sits beside the picture so the picture gets the height */
+.ct-single img{max-height:max(190px,calc(100vh - 280px))}
+.ct-single .ct-zoom{right:-84px}
+.ct-zoom{position:absolute;bottom:7px;right:9px;z-index:2;padding:5px 12px;border:0;border-radius:99px;background:rgb(20 18 26/.78);color:#fff;font:600 .75rem inherit;cursor:zoom-in}
+#ct-zoombox{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;background:rgb(12 10 16/.92);cursor:zoom-out}
+#ct-zoombox img{max-width:100%;max-height:100%;border-radius:10px}
 .ct-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ct-tile span{position:relative;z-index:1;padding:4px 10px;border-radius:99px;background:rgb(255 255 255/.92);color:var(--ink);font-size:.8rem;font-weight:600}
 .ct-tile[aria-checked=true] span{background:var(--heat-1);color:#fff}
@@ -657,7 +682,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     <h3 id="ct-rules-h">Test rules</h3>
     <ul class="ct-rules">
       <li><b>Do not switch tabs or windows.</b> Keep the cursor on this page. If you leave, that question is skipped and your answer to it is thrown away.</li>
-      <li><b>Copy and paste are switched off</b>, everywhere on this page. Every attempt is counted.</li>
+      <li><b>Copy and paste are switched off</b> in the test questions. Every attempt is counted.</li>
       <li><b>Every question has its own countdown.</b> When it ends, your answer is saved and the next question opens.</li>
       <li><b>You cannot go back.</b> Closing or reloading the page ends the test and sends what you have written.</li>
       <li>Finished a question early? Press Next, or Ctrl + Enter.</li>
@@ -997,6 +1022,8 @@ input,textarea{-webkit-user-select:text;user-select:text}
     clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 3000);
   }
 
+  const abName = (src) => String(src).split('/').pop().replace(/\.\w+$/, '');
+
   function renderQuestions() {
     const by = {};
     questions.forEach(q => { const s = q.section || 'General'; (by[s] = by[s] || []).push(q); });
@@ -1027,11 +1054,15 @@ input,textarea{-webkit-user-select:text;user-select:text}
         const optHtml = q.opts ? `<div class="ct-opts" role="radiogroup">${q.opts.map(o => `<button type="button" class="ct-f ct-pick ct-o" role="radio" aria-checked="false" data-grp="opt_${esc(q.id)}" data-k="choice" data-v="${esc(o[0])}"><i></i><span>${esc(o[1])}</span></button>`).join('')}</div>` : '';
         const rankHtml = q.rank ? `<div class="ct-rank" data-touched="0">${q.rank.map((r, x) => `<div class="ct-rk" data-v="${esc(r)}"><b>${x + 1}</b><span>${esc(r)}</span><button type="button" class="ct-mv" data-d="-1" aria-label="Move up">↑</button><button type="button" class="ct-mv" data-d="1" aria-label="Move down">↓</button></div>`).join('')}</div>` : '';
         const tileHtml = q.tiles ? `<div class="ct-tiles">${[1, 2, 3, 4].map(n => `<button type="button" class="ct-f ct-pick ct-tile" role="radio" aria-checked="false" data-grp="board_${esc(q.id)}" data-k="board" data-v="${n}">${Array.isArray(q.tiles) && q.tiles[n - 1] ? `<img src="${esc(q.tiles[n - 1])}" alt="Mood board 0${n}" loading="eager" draggable="false" referrerpolicy="no-referrer">` : '<i></i>'}<span>Mood board 0${n}</span></button>`).join('')}</div>` : '';
+        const zoom = (src) => `<button type="button" class="ct-zoom" data-src="${esc(src)}">Zoom</button>`;
+        const abHtml = q.ab ? `<div class="ct-ab" style="--n:${q.ab.length}">${q.ab.map((src, x) => `<div class="ct-abw"><button type="button" class="ct-f ct-pick ct-abp" role="radio" aria-checked="false" data-grp="ab_${esc(q.id)}" data-k="pick" data-v="${esc(abName(src))}"><img src="${esc(src)}" alt="Option ${'ABCD'[x]}" draggable="false"><span>Option ${'ABCD'[x]}</span></button>${zoom(src)}</div>`).join('')}</div>` : '';
+        const imgHtml = q.img ? `<div class="ct-abw ct-single"><img src="${esc(q.img)}" alt="The profile in question" draggable="false">${zoom(q.img)}</div>` : '';
         const splitHtml = q.split ? `<div class="ct-split"><p class="ct-fl">Split the budget (percent, should add up to 100)</p><div>${[['inf', 'Influencers'], ['paid', 'Paid ads'], ['off', 'Offline'], ['prod', 'Production']].map(s => `<label class="ct-sp"><span>${s[1]}</span><input type="number" min="0" max="100" inputmode="numeric" class="q-input ct-f" data-k="split_${s[0]}" placeholder="0" ${off}></label>`).join('')}</div><p class="ct-tot" aria-live="off">Total 0%</p></div>` : '';
-        const input = `<div class="ct-body${fl.length === 1 && !q.opts && !q.rank && !q.tiles && !q.split ? ' one' : ''}">${optHtml}${rankHtml}${tileHtml}${splitHtml}${fieldHtml}</div>`;
+        const eye = !!(q.ab || q.img);   // image questions: pictures left, answer boxes right, no scrolling
+        const input = eye ? `<div class="ct-body ct-eyebody${q.wide ? ' ct-wide' : ''}">${abHtml}${imgHtml}<div class="ct-eyef">${fieldHtml}</div></div>` : `<div class="ct-body${fl.length === 1 && !q.opts && !q.rank && !q.tiles && !q.split ? ' one' : ''}">${optHtml}${rankHtml}${tileHtml}${splitHtml}${fieldHtml}</div>`;
         const hp = q.hint ? String(q.hint).split(' Example: ') : null;
         const hint = hp ? `<p class="q-hint" id="${id}_h">${esc(hp[0])}${hp[1] ? `<span class="q-ex"><b>Example:</b> ${esc(hp[1])}</span>` : ''}</p>` : '';
-        return `<div class="q-group${j === 0 ? ' on' : ''}" data-q="${j}" data-id="${esc(q.id)}"><label${firstId ? ` for="${firstId}"` : ''}><span class="qn">Question ${pad(j + 1)} of ${pad(count)} · ${q.seconds} sec</span><span>${noWidow(q.label)}${q.reference_link ? ` <a href="${esc(q.reference_link)}" target="_blank" rel="noopener">Link</a>` : ''}</span></label>${input}${hint}</div>`;
+        return `<div class="q-group${j === 0 ? ' on' : ''}${eye ? ' ct-eye' : ''}" data-q="${j}" data-id="${esc(q.id)}"><label${firstId ? ` for="${firstId}"` : ''}><span class="qn">Question ${pad(j + 1)} of ${pad(count)} · ${q.seconds} sec</span><span>${noWidow(q.label)}${q.reference_link ? ` <a href="${esc(q.reference_link)}" target="_blank" rel="noopener">Link</a>` : ''}</span></label>${input}${hint}</div>`;
       }).join('');
       return `<div class="jr-item" data-i="${k}" role="group" aria-roledescription="spread" aria-label="${esc(s.title)}, section ${k + 2} of ${total}">
         <div class="jr-page" data-side="l"><div class="jr-pg jr-left">
@@ -1326,6 +1357,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     const lines = [];
     if (fields.choice != null) { const o = (q.opts || []).find(x => String(x[0]) === String(fields.choice)); lines.push('Choice: ' + (o ? o[1] : fields.choice)); }
     if (fields.board) lines.push('Picked mood board 0' + fields.board);
+    if (fields.pick) { const x = (q.ab || []).findIndex(s => abName(s) === fields.pick); lines.push('Picked option ' + ('ABCD'[x] || '?') + ' (image ' + fields.pick + ')'); }
     if (rk) lines.push('Ranking: ' + fields.order.join(' > ') + (touched ? '' : ' (not changed)'));
     const sp = Object.keys(SPLIT_NAMES).filter(k => fields[k] != null);
     if (sp.length) lines.push('Budget split: ' + Object.keys(SPLIT_NAMES).map(k => SPLIT_NAMES[k] + ' ' + (fields[k] || 0) + '%').join(' · '));
@@ -1337,7 +1369,18 @@ input,textarea{-webkit-user-select:text;user-select:text}
     return { fields, text: lines.join('\n'), any };
   }
   const hasAnswer = (q) => readQ(q).any;
+  function closeZoom() { const z = document.getElementById('ct-zoombox'); if (z) z.remove(); }
+  // "Zoom" on an image: full-screen look; any click or Escape closes it, and so does the end of the question
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#ct-zoombox')) { closeZoom(); return; }
+    const b = e.target.closest('.ct-zoom'); if (!b) return;
+    const z = document.createElement('div'); z.id = 'ct-zoombox';
+    const img = document.createElement('img'); img.src = b.dataset.src; img.alt = '';
+    z.appendChild(img); document.body.appendChild(z);
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeZoom(); });
   function lockQ(q) {
+    closeZoom();
     const g = grpOf(q); if (!g) return;
     g.querySelectorAll('.ct-f').forEach(el => { if (el.classList.contains('ct-pick')) el.disabled = true; else el.readOnly = true; });
     g.querySelectorAll('.ct-mv').forEach(b => { b.disabled = true; });
@@ -1433,17 +1476,19 @@ input,textarea{-webkit-user-select:text;user-select:text}
     if (T.key) { const [k, j] = T.key.split(':').map(Number), q = qAt(k, j); if (q) resFor(q).pastes++; }
     showToast(msg || 'Copy and paste are turned off for this test.', true);
   }
-  // only the reference-link boxes (data-paste="on") may receive a paste
-  const pasteOk = (e) => !!(e.target && e.target.closest && e.target.closest('[data-paste="on"]'));
-  ['copy', 'cut', 'paste', 'drop'].forEach(t => document.addEventListener(t, (e) => { if ((t === 'paste' || t === 'drop') && pasteOk(e)) return; e.preventDefault(); blocked(); }, true));
-  ['dragstart', 'dragover', 'contextmenu'].forEach(t => document.addEventListener(t, (e) => e.preventDefault(), true));
+  // "Your details" (name, email, portfolio link) is not part of the test: normal copy and paste there.
+  // In the questions only the reference-link boxes (data-paste="on") may receive a paste.
+  const inDetails = (e) => !!(e.target && e.target.closest && e.target.closest('#details-card'));
+  const pasteOk = (e) => inDetails(e) || !!(e.target && e.target.closest && e.target.closest('[data-paste="on"]'));
+  ['copy', 'cut', 'paste', 'drop'].forEach(t => document.addEventListener(t, (e) => { if (inDetails(e) || ((t === 'paste' || t === 'drop') && pasteOk(e))) return; e.preventDefault(); blocked(); }, true));
+  ['dragstart', 'dragover', 'contextmenu'].forEach(t => document.addEventListener(t, (e) => { if (!inDetails(e)) e.preventDefault(); }, true));
   document.addEventListener('beforeinput', (e) => {
     if (/^insertFrom(Paste|Drop|Yank)/.test(e.inputType || '') && !pasteOk(e)) { e.preventDefault(); blocked(); }
   }, true);
   document.addEventListener('keydown', (e) => {
     const k = (e.key || '').toLowerCase(), mod = e.ctrlKey || e.metaKey;
     const paste = (mod && (k === 'v' || k === 'insert')) || (e.shiftKey && k === 'insert');
-    if (paste && pasteOk(e)) return;
+    if (inDetails(e) || (paste && pasteOk(e))) return;
     if ((mod && (k === 'v' || k === 'c' || k === 'x' || k === 'insert')) || (e.shiftKey && k === 'insert')) { e.preventDefault(); blocked(); }
   }, true);
   // rank buttons, split total, radio picks
@@ -1642,7 +1687,8 @@ input,textarea{-webkit-user-select:text;user-select:text}
       const fields = q.fields || [{ k: 'text', multi: q.type !== 'text' }];
       const opts = !q.opts ? null : q.fixed ? q.opts.slice() : q.opts.slice().sort(() => Math.random() - .5);
       const rank = !q.rank ? null : q.rank.slice().sort(() => Math.random() - .5);
-      return Object.assign({}, q, { seconds: q.t || q.seconds || 60, section: sec, label: text, variant: v, fields, opts, rank });
+      const ab = !q.ab ? null : q.ab.slice().sort(() => Math.random() - .5);
+      return Object.assign({}, q, { seconds: q.t || q.seconds || 60, section: sec, label: text, variant: v, fields, opts, rank, ab });
     });
     renderQuestions();
     loading.style.display = 'none';
