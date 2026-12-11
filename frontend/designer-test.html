@@ -1638,7 +1638,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
   // a big block of text appearing in one go did not come from the keyboard
   document.addEventListener('input', (e) => {
     const el = e.target;
-    if (!el || !el.matches || !el.matches('.jr-qs .q-input') || el.dataset.paste === 'on' || el.type === 'number') return;
+    if (!el || !el.matches || !el.matches('.jr-qs .q-input') || el.dataset.paste === 'on' || el.type === 'number' || el.type === 'file') return;
     const prev = el._ctLen || 0, now = el.value.length;
     if (!e.isComposing && now - prev > 25) { el.value = el._ctVal || ''; blocked(); return; }
     el._ctLen = now; el._ctVal = el.value;
