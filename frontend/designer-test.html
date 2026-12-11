@@ -1203,7 +1203,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     const f = inp.files[0]; hid.value = '';
     if (!f) { st.textContent = ''; return; }
     if (!/\.(jpe?g|png|webp|gif)$/i.test(f.name)) { st.style.color = '#ff6b6b'; st.textContent = 'Please choose a JPG, PNG, WEBP or GIF picture.'; inp.value = ''; return; }
-    if (f.size > 8 * 1024 * 1024) { st.style.color = '#ff6b6b'; st.textContent = 'That picture is over 8 MB.'; inp.value = ''; return; }
+    if (f.size > 30 * 1024 * 1024) { st.style.color = '#ff6b6b'; st.textContent = 'That picture is over 30 MB.'; inp.value = ''; return; }
     st.style.color = 'var(--muted)'; st.textContent = 'Uploading...'; inp.disabled = true;
     try {
       const fd = new FormData(); fd.append('image', f);

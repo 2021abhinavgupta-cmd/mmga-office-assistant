@@ -133,7 +133,7 @@ def upload_content_test_resume():
 _IMG_SIGS = {".jpg": (b"\xff\xd8\xff",), ".jpeg": (b"\xff\xd8\xff",), ".png": (b"\x89PNG",),
              ".gif": (b"GIF8",), ".webp": (b"RIFF",)}
 _IMG_ID = re.compile(r"^[0-9a-f]{32}\.(jpg|jpeg|png|gif|webp)$")
-IMAGE_MAX_BYTES = 8 * 1024 * 1024
+IMAGE_MAX_BYTES = 30 * 1024 * 1024
 
 
 def _image_dir():
@@ -145,7 +145,7 @@ def _image_dir():
 @content_test_bp.route("/api/content-test-image", methods=["POST"])
 @limiter.limit("20 per minute")
 def upload_content_test_image():
-    """Public: a candidate uploads a picture (jpg/png/webp/gif, up to 8 MB) as an answer. Returns its address."""
+    """Public: a candidate uploads a picture (jpg/png/webp/gif, up to 30 MB) as an answer. Returns its address."""
     f = request.files.get("image")
     if not f or not f.filename:
         return jsonify({"success": False, "error": "Choose a picture"}), 400
@@ -154,7 +154,7 @@ def upload_content_test_image():
         return jsonify({"success": False, "error": "Picture must be a JPG, PNG, WEBP or GIF file"}), 400
     data = f.read(IMAGE_MAX_BYTES + 1)
     if len(data) > IMAGE_MAX_BYTES:
-        return jsonify({"success": False, "error": "Picture must be 8 MB or smaller"}), 413
+        return jsonify({"success": False, "error": "Picture must be 30 MB or smaller"}), 413
     if not any(data.startswith(m) for m in _IMG_SIGS[ext]) or (ext == ".webp" and data[8:12] != b"WEBP"):
         return jsonify({"success": False, "error": "That file does not look like a real " + ext[1:].upper()}), 400
     iid = secrets.token_hex(16) + ext
