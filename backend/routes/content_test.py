@@ -1,4 +1,4 @@
-"""Content-writing test: the timed, no-paste questionnaire (frontend/content-test.html).
+﻿"""Content-writing test: the timed, no-paste questionnaire (frontend/content-test.html).
 
 A candidate fills it in on the public page; when it ends (or the page is closed
 part-way) the answers are stored here and sent as WhatsApp messages to the leads
@@ -210,10 +210,10 @@ def build_xlsx(name, email, attempt, answers, meta, partial, result=None, form_i
         pc = lambda x: f"{round((x or 0) * 100)}%"
         src = {"ai": "scored by AI against the rubric", "ai+estimate": "partly scored by AI, partly estimated from length",
                "estimate": "estimated from answer length only (AI was not available)"}.get(result.get("source"), "")
-        res_rows = [("RESULT", f"{result.get('score')} / 100 — {result.get('verdict')}"),
+        res_rows = [("RESULT", f"{result.get('score')} / 100 â€” {result.get('verdict')}"),
                     ("Why", result.get("reason")),
-                    ("Pillars", f"Attitude {pc(result.get('att'))} · Personality {pc(result.get('pers'))} · Script {pc(result.get('script'))} · "
-                                f"Ideas {pc(result.get('ideas'))} · Execution {pc(result.get('exec'))} · Skill {pc(result.get('skill'))}"),
+                    ("Pillars", f"Attitude {pc(result.get('att'))} Â· Personality {pc(result.get('pers'))} Â· Script {pc(result.get('script'))} Â· "
+                                f"Ideas {pc(result.get('ideas'))} Â· Execution {pc(result.get('exec'))} Â· Skill {pc(result.get('skill'))}"),
                     ("How it was scored", f"{src}. A person should confirm before deciding.")]
     common = [("Email", email), ("Attempt", attempt),
               ("Answered", f"{answered} of {len(qs)}"),
@@ -277,9 +277,79 @@ def build_xlsx(name, email, attempt, answers, meta, partial, result=None, form_i
             banner_render.add_sheet(wb, (by_id.get("L1") or {}).get("fields"), name)
         except Exception:
             pass
+    try:
+        _add_answer_key_sheet(wb, qs)
+    except Exception:
+        logger.exception("content_test: answer key sheet failed")
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
+
+
+def _taste_file(img):
+    d = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "frontend", "taste")
+    for ext in (".jpg", ".png", ".jpeg"):
+        if img and os.path.isfile(os.path.join(d, img + ext)):
+            return os.path.join(d, img + ext)
+    return None
+
+
+def _thumb(path, width=170):
+    import io
+    from PIL import Image
+    from openpyxl.drawing.image import Image as XLImage
+    im = Image.open(path).convert("RGB")
+    im = im.resize((width, max(1, int(im.size[1] * width / im.size[0]))), Image.LANCZOS)
+    buf = io.BytesIO()
+    im.save(buf, "PNG")
+    buf.seek(0)
+    x = XLImage(buf)
+    x.width, x.height = im.size
+    return x
+
+
+def _add_answer_key_sheet(wb, qs):
+    """A separate 'Answer key' sheet: for every image question, what they picked next to the best pick."""
+    import content_test_key as key
+    rows = key.image_rows(qs)
+    if not rows:
+        return
+    from openpyxl.styles import Font, PatternFill, Alignment
+    ws = wb.create_sheet("Answer key")
+    ws["A1"] = "Image questions: what they picked and the answer key"
+    ws["A1"].font = Font(bold=True, size=13)
+    heads = ["Question", "Their pick", "Marks", "Best pick (key)", "Marks for each image"]
+    for c, t in enumerate(heads, 1):
+        cell = ws.cell(3, c, t)
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor="1A1A1F")
+    r = 4
+    for row in rows:
+        picks = [p for p in str(row["pick"] or "").split(",") if p]
+        ws.cell(r, 1, "{}: {}".format(row["id"], row["label"])).alignment = Alignment(wrap_text=True, vertical="top")
+        ws.cell(r, 2, "(nothing picked)" if not picks else ("" if len(picks) == 1 else ", ".join(picks)))
+        if row["max"] is None:
+            ws.cell(r, 3, "no key")
+        else:
+            ws.cell(r, 3, "{} of {}".format(row["marks"], row["max"]))
+        ws.cell(r, 5, "  ".join("{}={}".format(k, v) for k, v in sorted(row["marks_by_image"].items(), key=lambda kv: -kv[1])))
+        ws.cell(r, 5).alignment = Alignment(wrap_text=True, vertical="top")
+        if picks:
+            p = _taste_file(picks[0])
+            if p and len(picks) == 1:
+                ws.add_image(_thumb(p), "B%d" % r)
+            elif len(picks) > 1:
+                ws.cell(r, 2).alignment = Alignment(wrap_text=True, vertical="top")
+        if row["best"]:
+            p = _taste_file(row["best"])
+            ws.cell(r, 4, row["best"])
+            ws.cell(r, 4).alignment = Alignment(vertical="bottom")
+            if p:
+                ws.add_image(_thumb(p), "D%d" % r)
+        ws.row_dimensions[r].height = 140
+        r += 1
+    for col, w in zip("ABCDE", (46, 28, 12, 28, 44)):
+        ws.column_dimensions[col].width = w
 
 
 def safe_name(name):
@@ -309,7 +379,7 @@ def notify(name, email, attempt, answers, meta, partial, sub_id=None, result=Non
         tabs = sum(1 for q in qs if q.get("status") == "skipped-tab")
         pastes = sum(int(q.get("pastes") or 0) for q in qs)
         body = (f"{name} has taken the {label.lower()}.\n\n"
-                + (f"RESULT: {result.get('score')} / 100 — {result.get('verdict')}\n{result.get('reason')}\n\n" if result else "")
+                + (f"RESULT: {result.get('score')} / 100 â€” {result.get('verdict')}\n{result.get('reason')}\n\n" if result else "")
                 + f"Email: {email}\n"
                 + (f"Portfolio: {portfolio}\n" if portfolio else "")
                 + ("Resume: attached\n" if resume_id else "")
@@ -477,7 +547,8 @@ def list_content_test_submissions():
             q["why"] = ((result or {}).get("scores", {}).get(q.get("id")) or {}).get("why", "")
         out.append({"id": r[0], "form_id": r[1], "name": r[2], "email": r[3], "answers": answers,
                     "meta": meta, "partial": bool(r[6]), "submitted_at": r[7], "summary": summary, "result": result,
-                    "portfolio_url": r[9] or "", "resume_name": r[10] or ""})
+                    "portfolio_url": r[9] or "", "resume_name": r[10] or "",
+                    "image_answers": key.image_rows(qs)})
     return jsonify({"success": True, "submissions": out})
 
 

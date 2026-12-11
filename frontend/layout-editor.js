@@ -35,6 +35,11 @@
     '.lx-row:hover{background:#f4f4f6}',
     '.lx-row.sel{background:#fff3e6;border-color:#fe8e1c}',
     '.lx-row.hid{opacity:.45}',
+    '.lx-row{grid-template-columns:14px 46px 1fr;user-select:none;-webkit-user-select:none}',
+    '.lx-grip{grid-row:1/3;color:#a5a5b0;font-size:14px;line-height:1;cursor:grab;touch-action:none;text-align:center}',
+    '.lx-row.dragging{opacity:.35}',
+    '.lx-row.dropbefore{box-shadow:0 -3px 0 #8b3dff}',
+    '.lx-row.dropafter{box-shadow:0 3px 0 #8b3dff}',
     '.lx-th{grid-row:1/3;width:46px;height:36px;border-radius:5px;background:#e4e4ea center/contain no-repeat}',
     '.lx-rb{display:flex;gap:4px}',
     '.lx-nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600}',
@@ -148,12 +153,13 @@
         '<button type="button" class="lx-b" data-a="undo">Undo</button><button type="button" class="lx-b" data-a="redo">Redo</button>' +
         '<button type="button" class="lx-b" data-a="reset">Start over</button><button type="button" class="lx-b lx-done" data-a="done">Done</button></div>' +
         '<div class="lx-main"><aside class="lx-layers"><h4>Layers (top = in front)</h4><div class="lx-ll"></div>' +
-        '<div class="lx-lh">Click a piece to select it. Corners resize. The round handle rotates. Arrow keys nudge (Shift = 10). Delete hides a piece. Ctrl+Z undoes.</div></aside>' +
+        '<div class="lx-lh">Click a piece to select it. Drag a row up or down to change its layer. Corners resize. The round handle rotates. Arrow keys nudge (Shift = 10). Delete hides a piece. Ctrl+Z undoes.</div></aside>' +
         '<section class="lx-wk"><div class="lx-bar"></div><div class="lx-area"><div class="lx-cv"></div></div><div class="lx-bgs"></div></section></div>';
       document.body.appendChild(ov);
       cvEl = ov.querySelector('.lx-cv'); areaEl = ov.querySelector('.lx-area'); layersEl = ov.querySelector('.lx-ll');
       barEl = ov.querySelector('.lx-bar'); bgEl = ov.querySelector('.lx-bgs'); clockEl = ov.querySelector('.lx-clock');
       ov.addEventListener('click', onClick);
+      layersEl.addEventListener('pointerdown', onLayerDown);
       areaEl.addEventListener('pointerdown', onDown);
       document.addEventListener('pointermove', onMove);
       document.addEventListener('pointerup', onUp);
@@ -247,10 +253,10 @@
       layersEl.innerHTML = '';
       S.items.slice().reverse().forEach(function (i) {
         var r = el('div', 'lx-row' + (sel === i.id ? ' sel' : '') + (i.vis ? '' : ' hid')); r.dataset.id = i.id;
-        r.innerHTML = '<span class="lx-th" style="background-image:url(' + base + i.id + '.png)"></span><span class="lx-nm">' + esc(assets[i.id].name) + '</span>' +
+        r.innerHTML = '<span class="lx-grip" title="Drag to change the layer order">&#8942;&#8942;</span><span class="lx-th" style="background-image:url(' + base + i.id + '.png)"></span><span class="lx-nm">' + esc(assets[i.id].name) + '</span>' +
           '<span class="lx-rb"><button type="button" class="lx-mini' + (i.lock ? ' on' : '') + '" data-l="lock" title="Lock">' + (i.lock ? 'Locked' : 'Lock') + '</button>' +
           '<button type="button" class="lx-mini' + (i.vis ? '' : ' on') + '" data-l="vis" title="Show or hide">' + (i.vis ? 'Hide' : 'Show') + '</button>' +
-          '<button type="button" class="lx-mini" data-l="up" title="Bring forward">Up</button><button type="button" class="lx-mini" data-l="dn" title="Send backward">Down</button></span>';
+          '</span>';
         layersEl.appendChild(r);
       });
     }
@@ -291,6 +297,7 @@
       else if (a === 'hide') { i.vis = 0; sel = null; commit(); }
     }
     function onClick(e) {
+      if (noClick) return;
       var b = e.target.closest('[data-a]'); if (b && !b.disabled) { act(b.dataset.a); return; }
       var sw = e.target.closest('[data-bg]'); if (sw) { S.bg = sw.dataset.bg; commit(); return; }
       var m = e.target.closest('[data-l]');
@@ -303,6 +310,42 @@
         return;
       }
       var r = e.target.closest('.lx-row'); if (r) { sel = r.dataset.id; refreshSel(); }
+    }
+    /* drag a layer row up or down to re-order (top of the list = in front) */
+    var LD = null, noClick = false;
+    function onLayerDown(e) {
+      if (locked || e.button > 0 || e.target.closest('[data-l]')) return;
+      var row = e.target.closest('.lx-row'); if (!row) return;
+      if (e.pointerType === 'touch' && !e.target.closest('.lx-grip')) return;
+      LD = { id: row.dataset.id, row: row, y: e.clientY, on: false, p: 0 };
+      document.addEventListener('pointermove', onLayerMove); document.addEventListener('pointerup', onLayerUp); document.addEventListener('pointercancel', onLayerUp);
+    }
+    function layerSlot(y) {
+      var rows = Array.prototype.slice.call(layersEl.querySelectorAll('.lx-row')), p = 0;
+      rows.forEach(function (r) { var b = r.getBoundingClientRect(); if (y > b.top + b.height / 2) p++; });
+      return { p: p, rows: rows };
+    }
+    function onLayerMove(e) {
+      if (!LD) return;
+      if (!LD.on) { if (Math.abs(e.clientY - LD.y) < 6) return; LD.on = true; LD.row.classList.add('dragging'); }
+      e.preventDefault();
+      var sl = layerSlot(e.clientY); LD.p = sl.p;
+      sl.rows.forEach(function (r) { r.classList.remove('dropbefore', 'dropafter'); });
+      if (sl.p < sl.rows.length) sl.rows[sl.p].classList.add('dropbefore'); else sl.rows[sl.rows.length - 1].classList.add('dropafter');
+      var b = layersEl.getBoundingClientRect();
+      if (e.clientY < b.top + 24) layersEl.scrollTop -= 12; else if (e.clientY > b.bottom - 24) layersEl.scrollTop += 12;
+    }
+    function onLayerUp() {
+      document.removeEventListener('pointermove', onLayerMove); document.removeEventListener('pointerup', onLayerUp); document.removeEventListener('pointercancel', onLayerUp);
+      var d = LD; LD = null; if (!d) return;
+      if (!d.on) return;
+      noClick = true; setTimeout(function () { noClick = false; }, 0);
+      var D = S.items.slice().reverse(), from = -1, n;
+      for (n = 0; n < D.length; n++) if (D[n].id === d.id) from = n;
+      if (from < 0) { refreshSel(); return; }
+      var it = D.splice(from, 1)[0], to = d.p - (d.p > from ? 1 : 0);
+      if (to === from) { refreshSel(); return; }
+      D.splice(to, 0, it); S.items = D.reverse(); sel = d.id; commit();
     }
     function refreshSel() { buildLayers(); buildBar(); drawSel(); }
 

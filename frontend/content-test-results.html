@@ -156,6 +156,21 @@
         <div class="stat"><span>Time used</span><b>${Math.floor(used / 60)}m ${used % 60}s</b></div>
       </div>
       <p class="rub">Sections B and C need a person to score them. Use the rubric under each answer: 0 missing, generic or blames others. 1 fine, anyone could have written it. 2 specific and theirs. 3 specific and surprising.</p></div>`;
+    const IA = s.image_answers || [];
+    if (IA.length) {
+      const th = (id, tag) => id ? `<span style="display:inline-block;margin:4px 12px 4px 0;text-align:center;font-size:.75rem"><img src="/taste/${esc(id)}.jpg" onerror="if(!this.dataset.t){this.dataset.t=1;this.src='/taste/${esc(id)}.png'}" style="height:120px;max-width:200px;object-fit:contain;border-radius:6px;border:1px solid #555;display:block"><i>${tag}</i></span>` : '';
+      const tm = IA.filter(a => a.max != null).reduce((t, a) => t + (a.marks || 0), 0), tx = IA.filter(a => a.max != null).reduce((t, a) => t + a.max, 0);
+      html += `<div class="sec">Answer key: image questions</div><div class="stat" style="margin:8px 0"><span>Marks on the image questions</span><b>${tm} of ${tx}</b></div>`;
+      IA.forEach(a => {
+        const picks = String(a.pick || '').split(',').filter(Boolean);
+        const mk = a.max == null ? 'no key' : `${a.marks} of ${a.max} marks`;
+        const ok = a.max != null && a.marks === a.max;
+        html += `<div class="qa"><div class="ql">${esc(a.id)} · ${esc(a.label)}</div>
+          <div class="qm"><span class="chip ${ok ? 'ok' : 'warn'}">${esc(mk)}</span></div>
+          <div>${picks.length ? picks.map(p => th(p, 'Their pick')).join('') : '<span style="color:var(--muted)">(nothing picked)</span>'}${a.best ? th(a.best, 'Best pick (key)') : ''}</div>
+          ${a.max != null && Object.keys(a.marks_by_image || {}).length ? `<div class="rub">Marks for each image: ${Object.entries(a.marks_by_image).sort((x, y) => y[1] - x[1]).map(([k, v]) => esc(k) + ' = ' + v).join(', ')}</div>` : ''}</div>`;
+      });
+    }
     let last = '';
     qs.forEach(q => {
       const sec = secOf(q.id);

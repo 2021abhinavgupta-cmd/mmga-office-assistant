@@ -128,6 +128,26 @@ def eye_score(by_id):
     return sum(auto_points(i, (by_id.get(i) or {}).get("fields")) for i in asked), sum(top(i) for i in asked)
 
 
+def image_rows(qs):
+    """One row per image question that was asked: what they picked, the best pick, the marks. For the reviewer's answer key."""
+    out = []
+    for q in qs or []:
+        qid, f = q.get("id"), q.get("fields") or {}
+        if qid not in T_MARKS and qid not in T_KEY and not (q.get("ab") and "pick" in f):
+            continue
+        pick = f.get("pick") or ""
+        if qid in T_MARKS:
+            best, top = max(T_MARKS[qid], key=T_MARKS[qid].get), max(T_MARKS[qid].values())
+        elif qid in T_KEY:
+            best, top = T_KEY[qid], 1
+        else:
+            best, top = "", None
+        out.append({"id": qid, "label": q.get("label") or qid, "pick": pick, "best": best, "max": top,
+                    "marks": auto_points(qid, f) if top is not None else None,
+                    "marks_by_image": T_MARKS.get(qid) or ({T_KEY[qid]: 1} if qid in T_KEY else {})})
+    return out
+
+
 B_IDS = ["B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9"]
 REV = B_IDS + ["C1", "C2", "C4", "C5", "C6", "C7", "C8", "C9", "C10"]     # scored 0-3 by a person or the AI (C4 reason is 0-1)
 PASS_MARK = 60
