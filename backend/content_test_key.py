@@ -168,9 +168,14 @@ def image_rows(qs):
             best, top = T_KEY[qid], 1
         else:
             best, top = "", None
-        out.append({"id": qid, "label": q.get("label") or qid, "pick": pick, "best": best, "max": top,
-                    "marks": auto_points(qid, f) if top is not None else None,
-                    "marks_by_image": T_MARKS.get(qid) or ({T_KEY[qid]: 1} if qid in T_KEY else {})})
+        row = {"id": qid, "label": q.get("label") or qid, "pick": pick, "best": best, "max": top,
+               "marks": auto_points(qid, f) if top is not None else None,
+               "marks_by_image": T_MARKS.get(qid) or ({T_KEY[qid]: 1} if qid in T_KEY else {})}
+        if qid in RANK_KEY:
+            row["rank"] = True
+            row["pick_list"] = [str(x) for x in (f.get("order") or [])]
+            row["best_list"] = list(RANK_KEY[qid])
+        out.append(row)
     return out
 
 
