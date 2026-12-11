@@ -21,7 +21,9 @@ C4_PICK = {"A": 0, "B": 2}      # the reason is scored by a person, 0 or 1
 # "Your eye" A/B questions: the better image (frontend/taste/, made by scripts/make_taste_images.py).
 # Counted and shown on its own, deliberately NOT part of the score or the pass mark.
 T_KEY = {"T1": "q7m2", "T2": "b5t6", "T3": "n2w8", "T4": "z6j5", "T5": "m8v2",
-         "T7": "v6c2", "T8": "e4n7", "T9": "r2y8", "T10": "g8h2"}
+         "T7": "v6c2", "T8": "e4n7", "T9": "r2y8", "T10": "g8h2",
+         # designer test "Craft" pairs (same content, two layouts; something small is off in the other one)
+         "E1": "e2p7", "E2": "k4t3", "E3": "c4g3", "E4": "u6c1", "E5": "w7f6", "E6": "k1g4"}
 
 SCALE = "0 missing, generic or blames others. 1 fine, anyone could have written it. 2 specific and theirs. 3 specific and surprising."
 
@@ -70,6 +72,17 @@ RUBRIC = {
     "I3": "3: fixed style prompt or style reference/seed, locked palette and layout system, changes only the concept per piece, same model and settings, final pass in a design tool. 0: ten independent prompts.",
     "S1": "3: breaks the reference down, recreates the core idea, simplifies or finds another way (stock, 3D, AI, photo), tells the lead early. 0: spends the whole day stuck, or copies badly.",
     "S2": "3: asks the lead which matters more, checks effort and impact, plans the day and communicates openly. 0: silently drops one, or promises both.",
+    "V3": "No right pick (not automatic). Good: a pick tied to the brief (premium, a Rs 2,500 gift) with a specific reason about restraint, product, type or space; names another brand the louder or softer posts would suit; the change is small and precise, not 'make it better'.",
+    "V4": "Three picks (not automatic). Good: three shots that tell one story in a sequence (build-up, tension, release) and a one-line story that matches the picks. Weak: three similar frames, or a story that has nothing to do with the picks.",
+    "V5": "No right pick (not automatic). Good: reasoning about gift feel, shelf and thumbnail impact, price point, and the audience (25 to 35, online). Weak: 'it looks nice'.",
+    "V6": "3: a named, real thing and a specific design reason (hierarchy, type, spacing, consistency) that shows a trained eye. 0: 'it's boring' or taste with no reason.",
+    "V7": "3: three real, specific saves with a reason that names what they noticed (craft, idea, type, colour, system). Check the links open. 0: generic or the same brand three times.",
+    "E1": "Pick = 1 point (automatic). The right one has no single stranded word on the last line of the heading (the other leaves 'coffee.' alone). Good flaw answers name the orphan/widow.",
+    "E2": "Pick = 1 point (automatic). The right one is left aligned; the other is justified, which opens uneven gaps ('rivers') in a narrow column.",
+    "E3": "Pick = 1 point (automatic). The other wordmark is horizontally stretched (distorted letterforms). Good answers say stretched, squashed or distorted type.",
+    "E4": "Pick = 1 point (automatic). The right one uses proper curly quotes, an en dash and a middle dot; the other has straight quotes and a hyphen with spaces.",
+    "E5": "Pick = 1 point (automatic). The right one lines up its image, heading, text and button on one left edge; the other has small left-edge differences a developer would have to guess.",
+    "E6": "Pick = 1 point (automatic). The right one has comfortable line spacing and a controlled line length; the other is tight and runs too wide.",
     "S3": "3: asks sharp questions, writes the brief back, builds quick rough options and confirms the direction before polishing. 0: guesses and delivers a polished wrong design.",
 }
 

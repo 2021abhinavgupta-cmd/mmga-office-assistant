@@ -418,6 +418,8 @@ textarea.q-input{min-height:110px;resize:vertical;line-height:1.5}
 .ct-abp[aria-checked=true]{border-color:var(--heat-1);box-shadow:0 0 0 3px rgb(254 142 28/.2)}
 .ct-abp[aria-checked=true] span{color:var(--heat-1)}
 .ct-single{justify-self:center;align-self:start;position:relative}
+.ct-ab.multi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ct-ab.multi .ct-abp img{max-height:max(90px,calc((100vh - 500px) / 2))}
 /* a full phone screen is tall: Zoom sits beside the picture so the picture gets the height */
 .ct-single img{max-height:max(190px,calc(100vh - 280px))}
 .ct-single .ct-zoom{right:-84px}
@@ -1057,7 +1059,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
         const rankHtml = q.rank ? `<div class="ct-rank" data-touched="0">${q.rank.map((r, x) => `<div class="ct-rk" data-v="${esc(r)}"><b>${x + 1}</b><span>${esc(r)}</span><button type="button" class="ct-mv" data-d="-1" aria-label="Move up">↑</button><button type="button" class="ct-mv" data-d="1" aria-label="Move down">↓</button></div>`).join('')}</div>` : '';
         const tileHtml = q.tiles ? `<div class="ct-tiles">${[1, 2, 3, 4].map(n => `<button type="button" class="ct-f ct-pick ct-tile" role="radio" aria-checked="false" data-grp="board_${esc(q.id)}" data-k="board" data-v="${n}">${Array.isArray(q.tiles) && q.tiles[n - 1] ? `<img src="${esc(q.tiles[n - 1])}" alt="Mood board 0${n}" loading="eager" draggable="false" referrerpolicy="no-referrer">` : '<i></i>'}<span>Mood board 0${n}</span></button>`).join('')}</div>` : '';
         const zoom = (src) => `<button type="button" class="ct-zoom" data-src="${esc(src)}">Zoom</button>`;
-        const abHtml = q.ab ? `<div class="ct-ab" style="--n:${q.ab.length}">${q.ab.map((src, x) => `<div class="ct-abw"><button type="button" class="ct-f ct-pick ct-abp" role="radio" aria-checked="false" data-grp="ab_${esc(q.id)}" data-k="pick" data-v="${esc(abName(src))}"><img src="${esc(src)}" alt="Option ${'ABCD'[x]}" draggable="false"><span>Option ${'ABCD'[x]}</span></button>${zoom(src)}</div>`).join('')}</div>` : '';
+        const abHtml = q.ab ? `<div class="ct-ab${q.multi ? ' multi' : ''}" style="--n:${q.ab.length}">${q.ab.map((src, x) => `<div class="ct-abw"><button type="button" class="ct-f ct-pick ct-abp" role="radio" aria-checked="false" data-grp="ab_${esc(q.id)}" data-k="pick"${q.multi ? ` data-max="${q.multi}"` : ''} data-v="${esc(abName(src))}"><img src="${esc(src)}" alt="Option ${'ABCDEFGH'[x]}" draggable="false"><span>Option ${'ABCDEFGH'[x]}</span></button>${zoom(src)}</div>`).join('')}</div>` : '';
         const imgHtml = q.img ? `<div class="ct-abw ct-single"><img src="${esc(q.img)}" alt="The profile in question" draggable="false">${zoom(q.img)}</div>` : '';
         const splitHtml = q.split ? `<div class="ct-split"><p class="ct-fl">Split the budget (percent, should add up to 100)</p><div>${[['inf', 'Influencers'], ['paid', 'Paid ads'], ['off', 'Offline'], ['prod', 'Production']].map(s => `<label class="ct-sp"><span>${s[1]}</span><input type="number" min="0" max="100" inputmode="numeric" class="q-input ct-f" data-k="split_${s[0]}" placeholder="0" ${off}></label>`).join('')}</div><p class="ct-tot" aria-live="off">Total 0%</p></div>` : '';
         const eye = !!(q.ab || q.img);   // image questions: pictures left, answer boxes right, no scrolling
@@ -1350,7 +1352,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     if (!g) return { fields, text: '', any: false };
     g.querySelectorAll('.ct-f').forEach(el => {
       const k = el.dataset.k;
-      if (el.classList.contains('ct-pick')) { if (el.getAttribute('aria-checked') === 'true') fields[k] = el.dataset.v; return; }
+      if (el.classList.contains('ct-pick')) { if (el.getAttribute('aria-checked') === 'true') fields[k] = (el.dataset.max && fields[k] != null) ? fields[k] + ',' + el.dataset.v : el.dataset.v; return; }
       const v = el.value.trim();
       if (v !== '') fields[k] = v;
     });
@@ -1359,7 +1361,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     const lines = [];
     if (fields.choice != null) { const o = (q.opts || []).find(x => String(x[0]) === String(fields.choice)); lines.push('Choice: ' + (o ? o[1] : fields.choice)); }
     if (fields.board) lines.push('Picked mood board 0' + fields.board);
-    if (fields.pick) { const x = (q.ab || []).findIndex(s => abName(s) === fields.pick); lines.push('Picked option ' + ('ABCD'[x] || '?') + ' (image ' + fields.pick + ')'); }
+    if (fields.pick) { const ps = String(fields.pick).split(','); lines.push((ps.length > 1 ? 'Picked options ' : 'Picked option ') + ps.map(p => ('ABCDEFGH'[(q.ab || []).findIndex(s => abName(s) === p)] || '?') + ' (image ' + p + ')').join(', ')); }
     if (rk) lines.push('Ranking: ' + fields.order.join(' > ') + (touched ? '' : ' (not changed)'));
     const sp = Object.keys(SPLIT_NAMES).filter(k => fields[k] != null);
     if (sp.length) lines.push('Budget split: ' + Object.keys(SPLIT_NAMES).map(k => SPLIT_NAMES[k] + ' ' + (fields[k] || 0) + '%').join(' · '));
@@ -1512,7 +1514,12 @@ input,textarea{-webkit-user-select:text;user-select:text}
   // choice cards: one pick per group; plain buttons, so the page-flip clones cannot un-pick them
   $('jr-scene').addEventListener('click', (e) => {
     const b = e.target.closest('.ct-pick'); if (!b || b.disabled) return;
-    b.closest('.q-group').querySelectorAll('.ct-pick[data-grp="' + b.dataset.grp + '"]').forEach(x => x.setAttribute('aria-checked', x === b ? 'true' : 'false'));
+    if (b.dataset.max) {   // pick-several: toggle, up to the limit
+      const grp = [...b.closest('.q-group').querySelectorAll('.ct-pick[data-grp="' + b.dataset.grp + '"]')], on = grp.filter(x => x.getAttribute('aria-checked') === 'true');
+      if (b.getAttribute('aria-checked') === 'true') b.setAttribute('aria-checked', 'false');
+      else if (on.length >= Number(b.dataset.max)) { showToast('Pick exactly ' + b.dataset.max + '. Un-pick one first.', true); return; }
+      else b.setAttribute('aria-checked', 'true');
+    } else b.closest('.q-group').querySelectorAll('.ct-pick[data-grp="' + b.dataset.grp + '"]').forEach(x => x.setAttribute('aria-checked', x === b ? 'true' : 'false'));
     const it = b.closest('.jr-item'); if (it) paintDots(Number(it.dataset.i));
   });
   // a big block of text appearing in one go did not come from the keyboard
