@@ -398,11 +398,24 @@ textarea.q-input{min-height:110px;resize:vertical;line-height:1.5}
 .ct-o:hover{border-color:#c9c9c9}
 .ct-o[aria-checked=true],.ct-tile[aria-checked=true]{border-color:var(--heat-1);box-shadow:0 0 0 3px rgb(254 142 28/.2)}
 .ct-rank{display:flex;flex-direction:column;gap:8px}
+.rk-t{font-size:.78rem;letter-spacing:.04em;text-transform:uppercase;opacity:.6;margin:2px 2px 0}
+.rk-pool{display:flex;flex-wrap:wrap;gap:8px 10px;padding:10px;border:1px dashed var(--line-box);border-radius:14px;min-height:56px;align-content:flex-start}
+.rk-pool .ct-rk{width:auto;padding:8px 12px;cursor:grab}
+.rk-pool .ct-rk b,.rk-pool .rk-x{display:none}
+.rk-list{display:flex;flex-direction:column;gap:4px;padding:6px;border:1px solid var(--line-box);border-radius:14px;background:#fffdf8}
+.rk-list .ct-rk{cursor:grab;padding:5px 10px}
+.rk-ph{display:flex;align-items:center;gap:11px;padding:3px 10px;border:1px dashed #d6d1c7;border-radius:13px;font-size:.78rem;opacity:.55}
+.rk-ph b{flex:none;width:24px;height:24px;border-radius:99px;border:1px dashed #cfc9bd;display:grid;place-items:center;font-size:.78rem;font-weight:400}
+.ct-rk{touch-action:none;user-select:none;-webkit-user-select:none}
+.ct-rk.rk-drag{opacity:.3}
+.rk-ghost{position:fixed;z-index:30000;pointer-events:none;box-shadow:0 10px 26px rgb(0 0 0/.22);transform:rotate(-2deg);background:#fff}
+.rk-list.rk-over{border-color:var(--heat-1);box-shadow:0 0 0 3px rgb(254 142 28/.18)}
+.rk-x{flex:none;width:26px;height:26px;border:0;background:transparent;cursor:pointer;font-size:1.1rem;line-height:1;opacity:.5}
+.rk-x:hover{opacity:1}
+.ct-rank.locked{pointer-events:none;opacity:.75}
 .ct-rk{display:flex;align-items:center;gap:11px;padding:10px 12px;border:1px solid var(--line-box);border-radius:13px;background:#fff;font-size:clamp(13.5px,calc(var(--jw)*.0155),16.5px)}
 .ct-rk b{flex:none;width:24px;height:24px;border-radius:99px;background:var(--heat-3);display:grid;place-items:center;font-size:.78rem}
 .ct-rk span{flex:1}
-.ct-mv{flex:none;width:34px;height:34px;border:1px solid var(--line-box);border-radius:10px;background:#faf8f3;cursor:pointer;font-size:1rem;line-height:1}
-.ct-mv:disabled{opacity:.4;cursor:default}
 .ct-tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .ct-ab{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:10px}
 .ct-abw{position:relative;min-width:0}
@@ -685,7 +698,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     <p class="mono">Before you begin</p>
     <h3 id="ct-rules-h">Test rules</h3>
     <ul class="ct-rules">
-      <li><b>Do not switch tabs or windows.</b> Keep the cursor on this page. If you leave, that question is skipped and your answer to it is thrown away.</li>
+      <li><b>Do not switch tabs or windows.</b> Keep the cursor on this page. If you leave, that question is skipped and your answer to it is thrown away. Only the first two questions (your details) and the saved-designs question let you switch tabs.</li>
       <li><b>Copy and paste are switched off</b> in the test questions. Every attempt is counted.</li>
       <li><b>Every question has its own countdown.</b> When it ends, your answer is saved and the next question opens.</li>
       <li><b>You cannot go back.</b> Closing or reloading the page ends the test and sends what you have written.</li>
@@ -1056,7 +1069,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
           return `<div class="ct-fld">${f.label ? `<label class="ct-fl" for="${fid}">${esc(f.label)}</label>` : ''}${box}${star}</div>`;
         }).join('');
         const optHtml = q.opts ? `<div class="ct-opts" role="radiogroup">${q.opts.map(o => `<button type="button" class="ct-f ct-pick ct-o" role="radio" aria-checked="false" data-grp="opt_${esc(q.id)}" data-k="choice" data-v="${esc(o[0])}"><i></i><span>${esc(o[1])}</span></button>`).join('')}</div>` : '';
-        const rankHtml = q.rank ? `<div class="ct-rank" data-touched="0">${q.rank.map((r, x) => `<div class="ct-rk" data-v="${esc(r)}"><b>${x + 1}</b><span>${esc(r)}</span><button type="button" class="ct-mv" data-d="-1" aria-label="Move up">↑</button><button type="button" class="ct-mv" data-d="1" aria-label="Move down">↓</button></div>`).join('')}</div>` : '';
+        const rankHtml = q.rank ? `<div class="ct-rank" data-touched="0" data-n="${q.rank.length}"><div class="rk-t">Drag each one into your order, or just tap it. You do not have to use all of them.</div><div class="rk-pool">${q.rank.map((r, x) => `<div class="ct-rk" data-v="${esc(r)}" style="transform:rotate(${((x * 5) % 7 - 3) * 0.6}deg);margin-top:${(x * 7) % 11}px"><b></b><span>${esc(r)}</span><button type="button" class="rk-x" aria-label="Put back">×</button></div>`).join('')}</div><div class="rk-t">Your order: most important first</div><div class="rk-list">${q.rank.map((r, x) => `<div class="rk-ph"><b>${x + 1}</b>drop here</div>`).join('')}</div></div>` : '';
         const tileHtml = q.tiles ? `<div class="ct-tiles">${[1, 2, 3, 4].map(n => `<button type="button" class="ct-f ct-pick ct-tile" role="radio" aria-checked="false" data-grp="board_${esc(q.id)}" data-k="board" data-v="${n}">${Array.isArray(q.tiles) && q.tiles[n - 1] ? `<img src="${esc(q.tiles[n - 1])}" alt="Mood board 0${n}" loading="eager" draggable="false" referrerpolicy="no-referrer">` : '<i></i>'}<span>Mood board 0${n}</span></button>`).join('')}</div>` : '';
         const zoom = (src) => `<button type="button" class="ct-zoom" data-src="${esc(src)}">Zoom</button>`;
         const abHtml = q.ab ? `<div class="ct-ab${q.multi ? ' multi' : ''}" style="--n:${q.ab.length}">${q.ab.map((src, x) => `<div class="ct-abw"><button type="button" class="ct-f ct-pick ct-abp" role="radio" aria-checked="false" data-grp="ab_${esc(q.id)}" data-k="pick"${q.multi ? ` data-max="${q.multi}"` : ''} data-v="${esc(abName(src))}"><img src="${esc(src)}" alt="Option ${'ABCDEFGH'[x]}" draggable="false"><span>Option ${'ABCDEFGH'[x]}</span></button>${zoom(src)}</div>`).join('')}</div>` : '';
@@ -1357,12 +1370,12 @@ input,textarea{-webkit-user-select:text;user-select:text}
       if (v !== '') fields[k] = v;
     });
     const rk = g.querySelector('.ct-rank'), touched = !!rk && rk.dataset.touched === '1';
-    if (rk) fields.order = [...rk.querySelectorAll('.ct-rk')].map(r => r.dataset.v);
+    if (rk) fields.order = [...rk.querySelectorAll('.rk-list .ct-rk')].map(r => r.dataset.v);
     const lines = [];
     if (fields.choice != null) { const o = (q.opts || []).find(x => String(x[0]) === String(fields.choice)); lines.push('Choice: ' + (o ? o[1] : fields.choice)); }
     if (fields.board) lines.push('Picked mood board 0' + fields.board);
     if (fields.pick) { const ps = String(fields.pick).split(','); lines.push((ps.length > 1 ? 'Picked options ' : 'Picked option ') + ps.map(p => ('ABCDEFGH'[(q.ab || []).findIndex(s => abName(s) === p)] || '?') + ' (image ' + p + ')').join(', ')); }
-    if (rk) lines.push('Ranking: ' + fields.order.join(' > ') + (touched ? '' : ' (not changed)'));
+    if (rk) lines.push('Ranking: ' + (fields.order.length ? fields.order.join(' > ') : '(nothing placed)') + (fields.order.length && fields.order.length < Number(rk.dataset.n) ? '  [' + fields.order.length + ' of ' + rk.dataset.n + ' placed]' : ''));
     const sp = Object.keys(SPLIT_NAMES).filter(k => fields[k] != null);
     if (sp.length) lines.push('Budget split: ' + Object.keys(SPLIT_NAMES).map(k => SPLIT_NAMES[k] + ' ' + (fields[k] || 0) + '%').join(' · '));
     (q.fields || []).forEach(f => {
@@ -1388,6 +1401,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     const g = grpOf(q); if (!g) return;
     g.querySelectorAll('.ct-f').forEach(el => { if (el.classList.contains('ct-pick')) el.disabled = true; else el.readOnly = true; });
     g.querySelectorAll('.ct-mv').forEach(b => { b.disabled = true; });
+    g.querySelectorAll('.ct-rank').forEach(r => r.classList.add('locked'));
   }
   function clearQ(q) {
     const g = grpOf(q); if (!g) return;
@@ -1437,6 +1451,11 @@ input,textarea{-webkit-user-select:text;user-select:text}
     T.key = key; T.started = true; T.wait = null;
     T.startedAt = Date.now();
     resFor(q).status = 'skipped-left';
+    if (q.notimer) {   // no countdown for this one: just keep the answer saved
+      $('ct-timer').hidden = true;
+      T.tick = setInterval(() => { if (Date.now() - T.lastSave > 5000) { T.lastSave = Date.now(); persist(); } }, 1000);
+      persist(); return;
+    }
     const total = (q.seconds || 60) * 1000, sec = $('ct-sec'), box = $('ct-timer');
     box.hidden = false; box.classList.remove('warn'); sec.textContent = Math.ceil(total / 1000);
     T.tick = setInterval(() => {
@@ -1459,6 +1478,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 
   function leftThePage() {
     if (!T.key || T.done || T.away) return;
+    { const [lk, lj] = T.key.split(':').map(Number), lq = qAt(lk, lj); if (lq && lq.tabok) return; }   // leaving the page is fine on this one
     T.away = true;   // blur and visibilitychange both fire on a tab switch: skip only once, and hold the next question until they are back
     concludeCurrent('skipped-tab');
     T.notice = 'You left the test page, so that question was skipped.';
@@ -1511,6 +1531,67 @@ input,textarea{-webkit-user-select:text;user-select:text}
     const box = el.closest('.ct-split'), sum = [...box.querySelectorAll('input')].reduce((a, i) => a + (Number(i.value) || 0), 0);
     const t = box.querySelector('.ct-tot'); t.textContent = 'Total ' + sum + '%'; t.classList.toggle('bad', sum !== 100);
   });
+
+  // ranking: items start spread in a pool; drag (or tap) them into the order list, drag back to remove
+  function rkSync(rank) {
+    const list = rank.querySelector('.rk-list'), n = Number(rank.dataset.n) || 0;
+    const rows = [...list.querySelectorAll('.ct-rk')];
+    list.querySelectorAll('.rk-ph').forEach(p => p.remove());
+    rows.forEach((r, x) => { r.querySelector('b').textContent = x + 1; r.style.transform = ''; r.style.marginTop = ''; });
+    for (let x = rows.length; x < n; x++) { const p = document.createElement('div'); p.className = 'rk-ph'; p.innerHTML = '<b>' + (x + 1) + '</b>drop here'; list.appendChild(p); }
+    rank.dataset.touched = rows.length ? '1' : '0';
+    const it = rank.closest('.jr-item'); if (it) paintDots(Number(it.dataset.i));
+  }
+  function rkPlace(rank, el, clientY) {
+    const list = rank.querySelector('.rk-list');
+    const rows = [...list.querySelectorAll('.ct-rk')].filter(r => r !== el);
+    let before = null;
+    if (clientY != null) for (const r of rows) { const b = r.getBoundingClientRect(); if (clientY < b.top + b.height / 2) { before = r; break; } }
+    const firstPh = list.querySelector('.rk-ph');
+    list.insertBefore(el, before || firstPh);
+    rkSync(rank);
+  }
+  function rkBack(rank, el) {
+    const pool = rank.querySelector('.rk-pool');
+    pool.appendChild(el); rkSync(rank);
+  }
+  let RK = null;
+  $('jr-scene').addEventListener('pointerdown', (e) => {
+    const x = e.target.closest('.rk-x');
+    const el = e.target.closest('.ct-rk'); if (!el) return;
+    const rank = el.closest('.ct-rank'); if (!rank || rank.classList.contains('locked')) return;
+    if (x) { rkBack(rank, el); e.preventDefault(); return; }
+    RK = { el, rank, sx: e.clientX, sy: e.clientY, drag: false, ghost: null, id: e.pointerId };
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!RK || e.pointerId !== RK.id) return;
+    if (!RK.drag) {
+      if (Math.abs(e.clientX - RK.sx) + Math.abs(e.clientY - RK.sy) < 7) return;
+      RK.drag = true;
+      const r = RK.el.getBoundingClientRect(), g = RK.el.cloneNode(true);
+      g.classList.add('rk-ghost'); g.style.width = r.width + 'px'; g.style.left = r.left + 'px'; g.style.top = r.top + 'px';
+      RK.ox = e.clientX - r.left; RK.oy = e.clientY - r.top;
+      document.body.appendChild(g); RK.ghost = g; RK.el.classList.add('rk-drag');
+    }
+    RK.ghost.style.left = (e.clientX - RK.ox) + 'px'; RK.ghost.style.top = (e.clientY - RK.oy) + 'px';
+    const over = document.elementFromPoint(e.clientX, e.clientY);
+    RK.rank.querySelector('.rk-list').classList.toggle('rk-over', !!(over && over.closest('.rk-list') === RK.rank.querySelector('.rk-list')));
+    e.preventDefault();
+  }, { passive: false });
+  function rkEnd(e) {
+    if (!RK || e.pointerId !== RK.id) return;
+    const { el, rank } = RK, wasDrag = RK.drag;
+    if (RK.ghost) RK.ghost.remove();
+    el.classList.remove('rk-drag'); rank.querySelector('.rk-list').classList.remove('rk-over');
+    RK = null;
+    const inList = !!el.closest('.rk-list');
+    if (!wasDrag) { if (!inList) rkPlace(rank, el, null); return; }   // a tap on a pool item puts it at the end
+    const over = document.elementFromPoint(e.clientX, e.clientY);
+    if (over && over.closest('.rk-list') && over.closest('.ct-rank') === rank) rkPlace(rank, el, e.clientY);
+    else if (inList) rkBack(rank, el);
+  }
+  document.addEventListener('pointerup', rkEnd);
+  document.addEventListener('pointercancel', rkEnd);
   // choice cards: one pick per group; plain buttons, so the page-flip clones cannot un-pick them
   $('jr-scene').addEventListener('click', (e) => {
     const b = e.target.closest('.ct-pick'); if (!b || b.disabled) return;
@@ -1558,7 +1639,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 
   // the rules screen: shown once, right before the first question; the clock starts only after "start"
   function openRules() {
-    const secs = questions.reduce((a, q) => a + (q.seconds || 60), 0), mins = Math.floor(secs / 60), rest = secs % 60;
+    const secs = questions.filter(q => !q.notimer).reduce((a, q) => a + (q.seconds || 60), 0), mins = Math.floor(secs / 60), rest = secs % 60;
     $('ct-total').textContent = `${questions.length} questions, ${mins ? mins + ' min ' : ''}${rest ? rest + ' sec ' : ''}in total.`;
     const m = $('ct-rules-modal');
     m.hidden = false;
