@@ -26,7 +26,18 @@ T_KEY = {"T1": "q7m2", "T2": "b5t6", "T3": "n2w8", "T4": "z6j5", "T5": "m8v2",
          "E1": "e2p7", "E2": "k4t3", "E3": "c4g3", "E4": "u6c1", "E5": "w7f6", "E6": "k1g4"}
 # Graded image questions: {question id: {image file: marks}} (4 options = 3,2,1,0; 3 options = 2,1,0).
 # An id here overrides T_KEY: the pick earns that image's marks. Filled in from the reviewer's marking.
-T_MARKS = {}
+T_MARKS = {
+    "T7": {"v6c2": 3, "s9w4": 2, "l3k5": 1, "x1d8": 0},
+    "T5": {"m8v2": 3, "j9q6": 2, "t4g9": 1, "e7b2": 0},
+    "V3": {"n2x2": 2, "d5t3": 1, "s7f7": 0},
+    "V5": {"t2f5": 2, "i3p4": 1, "c1i2": 0},
+    "E1": {"e2p7": 1, "f7a4": 0},
+    "E2": {"l5l9": 1, "k4t3": 0},
+    "E3": {"c4g3": 1, "m7s6": 0},
+    "E4": {"u6c1": 1, "e3r5": 0},
+    "E5": {"w7f6": 1, "b5g8": 0},
+    "E6": {"k1g4": 1, "b1l8": 0},
+}
 
 SCALE = "0 missing, generic or blames others. 1 fine, anyone could have written it. 2 specific and theirs. 3 specific and surprising."
 
@@ -82,7 +93,7 @@ RUBRIC = {
     "V6": "3: a named, real thing and a specific design reason (hierarchy, type, spacing, consistency) that shows a trained eye. 0: 'it's boring' or taste with no reason.",
     "V7": "3: three real, specific saves with a reason that names what they noticed (craft, idea, type, colour, system). Check the links open. 0: generic or the same brand three times.",
     "E1": "Pick = 1 point (automatic). The right one has no single stranded word on the last line of the heading (the other leaves 'coffee.' alone). Good flaw answers name the orphan/widow.",
-    "E2": "Pick = 1 point (automatic). The right one is left aligned; the other is justified, which opens uneven gaps ('rivers') in a narrow column.",
+    "E2": "Pick = 1 point (automatic), per the owner's marking (the first version of this key had the other layout as right). Check what separates the two: left aligned vs justified, which opens uneven gaps ('rivers') in a narrow column.",
     "E3": "Pick = 1 point (automatic). The other wordmark is horizontally stretched (distorted letterforms). Good answers say stretched, squashed or distorted type.",
     "E4": "Pick = 1 point (automatic). The right one uses proper curly quotes, an en dash and a middle dot; the other has straight quotes and a hyphen with spaces.",
     "E5": "Pick = 1 point (automatic). The right one lines up its image, heading, text and button on one left edge; the other has small left-edge differences a developer would have to guess.",
