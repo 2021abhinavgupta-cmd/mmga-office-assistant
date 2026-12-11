@@ -271,6 +271,12 @@ def build_xlsx(name, email, attempt, answers, meta, partial, result=None, form_i
         r += 1
     for col, w in zip("ABCDEFGHIJK", (5, 42, 30, 12, 12, 12, 80, 10, 55, 12, 40)):
         ws.column_dimensions[col].width = w
+    if designer:
+        try:
+            import banner_render
+            banner_render.add_sheet(wb, (by_id.get("L1") or {}).get("fields"), name)
+        except Exception:
+            pass
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()

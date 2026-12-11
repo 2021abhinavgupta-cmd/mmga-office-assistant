@@ -6,7 +6,7 @@
 window.CONTENT_TEST = {
   formId: 'communication_designer_test_review',
   sections: {
-    W: 'Warm up', P: 'The basics', D: 'Design priorities', V: 'Your taste', E: 'Craft', M: 'Your time', I: 'AI', S: 'Real situations'
+    W: 'Warm up', P: 'The basics', D: 'Design priorities', V: 'Your taste', E: 'Craft', L: 'Compose', M: 'Your time', I: 'AI', S: 'Real situations'
   },
   questions: [
     { id: 'P1', sec: 'P', t: 60, notimer: true, tabok: true, prompt: 'Money talk, zero awkwardness. What was your last CTC, and what are you expecting?', fields: [{ k: 'cur', label: 'Last CTC (₹ per year)', max: 40, placeholder: 'e.g. 4.2 LPA, or "fresher"' }, { k: 'exp', label: 'Expected CTC (₹ per year)', max: 40, placeholder: 'e.g. 6 LPA' }] },
@@ -30,6 +30,8 @@ window.CONTENT_TEST = {
     { id: 'E4', sec: 'E', t: 45, prompt: 'Café quote card. Same content, two layouts. Which one goes on Instagram?', ab: ['/taste/e3r5.png', '/taste/u6c1.png'], fields: [{ k: 'flaw', label: "Name the exact flaw in the other one, or say you can't tell", max: 200 }] },
     { id: 'E5', sec: 'E', t: 45, prompt: 'Product card. Same content, two layouts. Which one does the developer build?', ab: ['/taste/b5g8.png', '/taste/w7f6.png'], fields: [{ k: 'flaw', label: "Name the exact flaw in the other one, or say you can't tell", max: 200 }] },
     { id: 'E6', sec: 'E', t: 45, prompt: 'Brochure page. Same content, two layouts. Which one is easier to read?', ab: ['/taste/k1g4.png', '/taste/b1l8.png'], fields: [{ k: 'flaw', label: "Name the exact flaw in the other one, or say you can't tell", max: 200 }] },
+
+    { id: 'L1', sec: 'L', t: 600, prompt: "Build a banner. Robothon Doomslay, a robotics contest by Omotec: a wide web banner (1600 x 670). Every piece it needs is already cut out for you: two logos, the title and the contest logo, the hero boy and the villain, the register panel with its QR, price, dates, age and cities. Arrange them into the banner you think works best. Move, resize, rotate, flip, lock and layer the pieces, like Canva. You may leave a piece out if you must, and you can change the background (some pieces have white text, so check them against it). There is no single right answer: we look at hierarchy, balance, spacing and what you do with the pieces.", canvas: { w: 1600, h: 670, base: '/design-assets/', assets: [{ id: 'age', name: 'Age tag', w: 174, h: 55 },{ id: 'place', name: 'Cities strip', w: 448, h: 54 },{ id: 'panel', name: 'Green panel', w: 843, h: 258 },{ id: 'price', name: 'Price tag', w: 238, h: 74 },{ id: 'date', name: 'Dates', w: 661, h: 137 },{ id: 'omotec', name: 'Omotec logo', w: 193, h: 58 },{ id: 'blix', name: 'Blix logo', w: 112, h: 79 },{ id: 'logo', name: 'Robothon logo', w: 498, h: 160 },{ id: 'bots', name: 'Battle of the Bots', w: 1032, h: 226 },{ id: 'qr', name: 'QR code', w: 213, h: 240 },{ id: 'boy', name: 'Hero boy', w: 485, h: 610 },{ id: 'villain', name: 'Villain', w: 430, h: 604 }] }, fields: [] },
 
     { id: 'M1', sec: 'M', t: 120, prompt: 'You have 5 creatives to deliver by end of day. How would you plan your workflow without compromising quality?', fields: [{ k: 'text', multi: true, rows: 6, placeholder: 'Type it out. First instinct.' }] },
     { id: 'M2', sec: 'M', t: 120, prompt: "You're given a brief for a social media campaign, but the client hasn't shared any visual references. What would you do before starting?", fields: [{ k: 'text', multi: true, rows: 6, placeholder: 'Type it out. First instinct.' }] },

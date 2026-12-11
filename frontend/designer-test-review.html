@@ -712,6 +712,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script src="designer-test-review-config.js"></script>
+<script src="layout-editor.js"></script>
 <script src="discovery-stack.js"></script>
 <script src="discovery-journal.js"></script>
 <script>
@@ -1075,8 +1076,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
         const abHtml = q.ab ? `<div class="ct-ab${q.multi ? ' multi' : ''}" style="--n:${q.ab.length}">${q.ab.map((src, x) => `<div class="ct-abw"><button type="button" class="ct-f ct-pick ct-abp" role="radio" aria-checked="false" data-grp="ab_${esc(q.id)}" data-k="pick"${q.multi ? ` data-max="${q.multi}"` : ''} data-v="${esc(abName(src))}"><img src="${esc(src)}" alt="Option ${'ABCDEFGH'[x]}" draggable="false"><span>Option ${'ABCDEFGH'[x]}</span></button>${zoom(src)}</div>`).join('')}</div>` : '';
         const imgHtml = q.img ? `<div class="ct-abw ct-single"><img src="${esc(q.img)}" alt="The profile in question" draggable="false">${zoom(q.img)}</div>` : '';
         const splitHtml = q.split ? `<div class="ct-split"><p class="ct-fl">Split the budget (percent, should add up to 100)</p><div>${[['inf', 'Influencers'], ['paid', 'Paid ads'], ['off', 'Offline'], ['prod', 'Production']].map(s => `<label class="ct-sp"><span>${s[1]}</span><input type="number" min="0" max="100" inputmode="numeric" class="q-input ct-f" data-k="split_${s[0]}" placeholder="0" ${off}></label>`).join('')}</div><p class="ct-tot" aria-live="off">Total 0%</p></div>` : '';
+        const cvHtml = q.canvas ? `<div class="ct-cv" data-q="${esc(q.id)}"></div>` : '';
         const eye = !!(q.ab || q.img);   // image questions: pictures left, answer boxes right, no scrolling
-        const input = eye ? `<div class="ct-body ct-eyebody${q.wide ? ' ct-wide' : ''}">${abHtml}${imgHtml}<div class="ct-eyef">${fieldHtml}</div></div>` : `<div class="ct-body${fl.length === 1 && !q.opts && !q.rank && !q.tiles && !q.split ? ' one' : ''}">${optHtml}${rankHtml}${tileHtml}${splitHtml}${fieldHtml}</div>`;
+        const input = eye ? `<div class="ct-body ct-eyebody${q.wide ? ' ct-wide' : ''}">${abHtml}${imgHtml}<div class="ct-eyef">${fieldHtml}</div></div>` : `<div class="ct-body${fl.length === 1 && !q.opts && !q.rank && !q.tiles && !q.split && !q.canvas ? ' one' : ''}">${optHtml}${rankHtml}${tileHtml}${splitHtml}${cvHtml}${fieldHtml}</div>`;
         const hp = q.hint ? String(q.hint).split(' Example: ') : null;
         const hint = hp ? `<p class="q-hint" id="${id}_h">${esc(hp[0])}${hp[1] ? `<span class="q-ex"><b>Example:</b> ${esc(hp[1])}</span>` : ''}</p>` : '';
         return `<div class="q-group${j === 0 ? ' on' : ''}${eye ? ' ct-eye' : ''}" data-q="${j}" data-id="${esc(q.id)}"><label${firstId ? ` for="${firstId}"` : ''}><span class="qn">Question ${pad(j + 1)} of ${pad(count)} · ${q.seconds} sec</span><span>${noWidow(q.label)}${q.reference_link ? ` <a href="${esc(q.reference_link)}" target="_blank" rel="noopener">Link</a>` : ''}</span></label>${input}${hint}</div>`;
@@ -1098,6 +1100,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
         </div><div class="jr-gutter"></div><div class="jr-shade"></div></div>
       </div>`;
     }).join('');
+    questions.forEach(q => { if (!q.canvas) return; const h = document.querySelector('.ct-cv[data-q="' + String(q.id).replace(/"/g, '') + '"]'); if (h && window.LayoutEditor) window.LayoutEditor.mount(h, q.canvas); });
   }
 
   // The stack has five plates: your details at the bottom, the sections in four groups above it.
@@ -1371,18 +1374,21 @@ input,textarea{-webkit-user-select:text;user-select:text}
     });
     const rk = g.querySelector('.ct-rank'), touched = !!rk && rk.dataset.touched === '1';
     if (rk) fields.order = [...rk.querySelectorAll('.rk-list .ct-rk')].map(r => r.dataset.v);
+    const cv = g.querySelector('.ct-cv'), cvTouched = !!cv && cv.dataset.touched === '1';
+    if (cv && cv._cv) fields.layout = cv._cv.json();
     const lines = [];
     if (fields.choice != null) { const o = (q.opts || []).find(x => String(x[0]) === String(fields.choice)); lines.push('Choice: ' + (o ? o[1] : fields.choice)); }
     if (fields.board) lines.push('Picked mood board 0' + fields.board);
     if (fields.pick) { const ps = String(fields.pick).split(','); lines.push((ps.length > 1 ? 'Picked options ' : 'Picked option ') + ps.map(p => ('ABCDEFGH'[(q.ab || []).findIndex(s => abName(s) === p)] || '?') + ' (image ' + p + ')').join(', ')); }
     if (rk) lines.push('Ranking: ' + (fields.order.length ? fields.order.join(' > ') : '(nothing placed)') + (fields.order.length && fields.order.length < Number(rk.dataset.n) ? '  [' + fields.order.length + ' of ' + rk.dataset.n + ' placed]' : ''));
+    if (cv && cv._cv) lines.push(cvTouched ? cv._cv.summary() : 'Banner: nothing moved, the pieces were left as given.');
     const sp = Object.keys(SPLIT_NAMES).filter(k => fields[k] != null);
     if (sp.length) lines.push('Budget split: ' + Object.keys(SPLIT_NAMES).map(k => SPLIT_NAMES[k] + ' ' + (fields[k] || 0) + '%').join(' · '));
     (q.fields || []).forEach(f => {
       if (fields[f.k] == null) return;
       lines.push((f.label ? f.label + ': ' : '') + fields[f.k] + (f.star && fields.star === f.k ? '  [STARRED: would shoot this one]' : ''));
     });
-    const any = Object.keys(fields).some(k => k !== 'star' && k !== 'order') || touched;
+    const any = Object.keys(fields).some(k => k !== 'star' && k !== 'order' && k !== 'layout') || touched || cvTouched;
     return { fields, text: lines.join('\n'), any };
   }
   const hasAnswer = (q) => readQ(q).any;
@@ -1402,9 +1408,11 @@ input,textarea{-webkit-user-select:text;user-select:text}
     g.querySelectorAll('.ct-f').forEach(el => { if (el.classList.contains('ct-pick')) el.disabled = true; else el.readOnly = true; });
     g.querySelectorAll('.ct-mv').forEach(b => { b.disabled = true; });
     g.querySelectorAll('.ct-rank').forEach(r => r.classList.add('locked'));
+    g.querySelectorAll('.ct-cv').forEach(c => { if (c._cv) c._cv.lock(); });
   }
   function clearQ(q) {
     const g = grpOf(q); if (!g) return;
+    g.querySelectorAll('.ct-cv').forEach(c => { if (c._cv) c._cv.reset(); });
     g.querySelectorAll('.ct-f').forEach(el => { if (el.classList.contains('ct-pick')) el.setAttribute('aria-checked', 'false'); else { el.value = ''; el._ctLen = 0; el._ctVal = ''; } });
   }
   const fineDesktop = matchMedia('(hover: hover) and (pointer: fine)').matches;
