@@ -1004,7 +1004,7 @@ loadBudgetBanner();
   }
   
   // Show Bet Page link only to specific users
-  const allowedBetUsers = ["emp002", "emp003", "emp006", "emp007", "emp008", "emp013"];
+  const allowedBetUsers = ["emp002", "emp003", "emp007", "emp008", "emp013"];
   if (allowedBetUsers.includes(u.user_id)) {
     const betLink = document.getElementById("bet-page-link");
     if (betLink) betLink.style.display = "flex";
