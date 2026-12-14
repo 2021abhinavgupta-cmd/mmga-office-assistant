@@ -1413,7 +1413,8 @@ input,textarea{-webkit-user-select:text;user-select:text}
       if (fields[f.k] == null) return;
       lines.push((f.label ? f.label + ': ' : '') + fields[f.k] + (f.star && fields.star === f.k ? '  [STARRED: would shoot this one]' : ''));
     });
-    const any = Object.keys(fields).some(k => k !== 'star' && k !== 'order' && k !== 'layout') || touched || cvTouched;
+    let any = Object.keys(fields).some(k => k !== 'star' && k !== 'order' && k !== 'layout') || touched || cvTouched;
+    if (q.ab && q.ab.length) { const np = fields.pick ? String(fields.pick).split(',').length : 0; any = np >= (q.multi || 1); }   // a picture question counts only once the picture is chosen
     return { fields, text: lines.join('\n'), any };
   }
   const hasAnswer = (q) => readQ(q).any;
