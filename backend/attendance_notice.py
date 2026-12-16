@@ -140,7 +140,9 @@ def message(user_id: str, day: str, info: dict, today: date) -> str:
                 f"and checked out at {_clock(info['checkout'])} "
                 f"({leave_store.fmt_hm(info['hours'])}). A full day needs {full}.")
     contact = "Vidit or Kshitij" if user_id == leave_store.HR_ID else "Noorish"
-    return f"{what}\nIf this is wrong or there was a reason, please contact {contact}."
+    how = ("" if user_id == leave_store.HR_ID
+           else " Or open Calendar, click that day and ask for a fix.")
+    return f"{what}\nIf this is wrong or there was a reason, please contact {contact}.{how}"
 
 
 def _claim(user_id: str, day: str) -> bool:

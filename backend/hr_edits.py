@@ -1,8 +1,8 @@
-"""Noorish's corrections to anyone's day (owner request, 2026-12-16): fix in/out
-times, mark leave or work from home for someone who never applied, mark outside
-office work, excuse a late arrival, or remove a wrong entry. Only HR may, her own
-days included. Every change is logged with the old and new state and the person
-is told on WhatsApp.
+"""Corrections to a person's day: in/out times, outside office work, excusing a
+late arrival, or removing a wrong entry (owner request, 2026-12-16). The person
+asks for it from their own calendar; nothing changes until Noorish approves.
+Noorish's own requests apply at once. Every applied change is logged with the old
+and new state.
 
 The calendar, leave balance, late rule, attendance Excel and overtime all read the
 same tables, so nothing is recalculated here except that day's overtime."""
@@ -20,6 +20,10 @@ logger = logging.getLogger(__name__)
 
 EDITOR_ID = "emp009"            # Noorish
 ACTIONS = ("times", "leave", "wfh", "office_work", "excuse_late", "remove")
+# leave and work from home already have their own apply-then-approve flow
+REQUESTABLE = ("times", "office_work", "excuse_late", "remove")
+_REMOVABLE = {"leave": "leave", "wfh": "work from home", "office_work": "outside office work",
+              "excuse_late": "late excuse", "times": "in/out times"}
 _INACTIVE = {"inactive", "disabled", "left", "removed", "archived", "former"}
 _HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
@@ -84,6 +88,10 @@ def _set_times(conn, user_id: str, day: str, data: dict) -> str:
         raise ValueError("Times can't be set for a future date.")
     if not _HHMM.match(cin) or (cout and not _HHMM.match(cout)):
         raise ValueError("Enter times as HH:MM.")
+    if not cout:    # blank Out keeps what is recorded, it never wipes it
+        row = conn.execute("SELECT checkout_time FROM daily_attendance WHERE user_id=? AND date=?",
+                           (user_id, day)).fetchone()
+        cout = (row[0] or "")[:5] if row else ""
     if cout and cout <= cin:
         raise ValueError("Out time must be after In time.")
     cin_s, cout_s = cin + ":00", (cout + ":00") if cout else None
@@ -144,12 +152,7 @@ def _remove_leave(conn, user_id: str, day: str, wfh: bool) -> int:
     return len(rows)
 
 
-def apply_edit(editor_id: str, user_id: str, day: str, action: str, data: dict,
-               reason: str = "") -> dict:
-    """Make one correction. Raises PermissionError (not Noorish) or ValueError
-    (with a message she can read)."""
-    if editor_id != EDITOR_ID:
-        raise PermissionError("Only Noorish can edit attendance.")
+def _checked(user_id: str, day: str, action: str) -> None:
     if user_id not in {p["id"] for p in people()}:
         raise ValueError("Unknown person.")
     try:
@@ -158,55 +161,74 @@ def apply_edit(editor_id: str, user_id: str, day: str, action: str, data: dict,
         raise ValueError("Pick a real date.")
     if action not in ACTIONS:
         raise ValueError("Unknown change.")
+
+
+def _mutate(conn, user_id: str, day: str, action: str, data: dict, reason: str,
+            editor_id: str, before: dict) -> str:
+    """Write one correction on `conn` (the caller commits or rolls back) and say
+    what it did."""
+    if action == "times":
+        return _set_times(conn, user_id, day, data)
+    if action in ("leave", "wfh"):
+        _weekday_only(day)
+        if action == "leave":
+            kind = data.get("leave_type") or "full"
+            if kind not in ("full", "half"):
+                raise ValueError("Leave is full or half day.")
+            if before["leave"]:
+                raise ValueError("There is already leave on that day. Remove it first.")
+            what = "half-day leave marked" if kind == "half" else "leave marked"
+        else:
+            kind = "wfh"
+            if before["wfh"]:
+                raise ValueError("Work from home is already marked.")
+            what = "work from home marked"
+        _add_leave(conn, user_id, day, kind, reason, editor_id)
+        return what
+    if action in ("office_work", "excuse_late"):
+        if action == "office_work" and before["leave"]:
+            raise ValueError("There is leave on that day. Remove it first.")
+        conn.execute("INSERT OR IGNORE INTO hr_day_marks (user_id, day, kind, reason, created_by) "
+                     "VALUES (?,?,?,?,?)", (user_id, day, action, reason, editor_id))
+        return ("marked as outside office work (full day)" if action == "office_work"
+                else "late arrival excused")
+    target = data.get("what")
+    if target in ("leave", "wfh"):
+        if not _remove_leave(conn, user_id, day, target == "wfh"):
+            raise ValueError("Nothing to remove on that day.")
+    elif target in ("office_work", "excuse_late"):
+        conn.execute("DELETE FROM hr_day_marks WHERE user_id=? AND day=? AND kind=?",
+                     (user_id, day, target))
+    elif target == "times":
+        conn.execute("UPDATE daily_attendance SET checkin_time=NULL, checkout_time=NULL "
+                     "WHERE user_id=? AND date=?", (user_id, day))
+        _sync_overtime(conn, user_id, day, None, None)
+    else:
+        raise ValueError("Say what to remove.")
+    return f"{_REMOVABLE[target]} removed"
+
+
+def _write_conn():
+    conn = get_connection()
+    leave_store._ensure(conn)
+    leave_store._ensure_overtime_ledger(conn)
+    return conn
+
+
+def apply_edit(editor_id: str, user_id: str, day: str, action: str, data: dict,
+               reason: str = "") -> dict:
+    """Make one correction. Raises PermissionError (not Noorish) or ValueError
+    (with a message a person can read)."""
+    if editor_id != EDITOR_ID:
+        raise PermissionError("Only Noorish can edit attendance.")
+    _checked(user_id, day, action)
     reason = str(reason or "").strip()[:300]
     before = day_state(user_id, day)
 
-    conn = get_connection()
+    conn = _write_conn()
     try:
-        leave_store._ensure(conn)
-        leave_store._ensure_overtime_ledger(conn)
         with conn:
-            if action == "times":
-                what = _set_times(conn, user_id, day, data)
-            elif action in ("leave", "wfh"):
-                _weekday_only(day)
-                if action == "leave":
-                    kind = data.get("leave_type") or "full"
-                    if kind not in ("full", "half"):
-                        raise ValueError("Leave is full or half day.")
-                    if before["leave"]:
-                        raise ValueError("There is already leave on that day. Remove it first.")
-                    what = "half-day leave marked" if kind == "half" else "leave marked"
-                else:
-                    kind = "wfh"
-                    if before["wfh"]:
-                        raise ValueError("Work from home is already marked.")
-                    what = "work from home marked"
-                _add_leave(conn, user_id, day, kind, reason, editor_id)
-            elif action in ("office_work", "excuse_late"):
-                if action == "office_work" and before["leave"]:
-                    raise ValueError("There is leave on that day. Remove it first.")
-                conn.execute("INSERT OR IGNORE INTO hr_day_marks (user_id, day, kind, reason, created_by) "
-                             "VALUES (?,?,?,?,?)", (user_id, day, action, reason, editor_id))
-                what = ("marked as outside office work (full day)" if action == "office_work"
-                        else "late arrival excused")
-            else:
-                target = data.get("what")
-                if target in ("leave", "wfh"):
-                    if not _remove_leave(conn, user_id, day, target == "wfh"):
-                        raise ValueError("Nothing to remove on that day.")
-                elif target in ("office_work", "excuse_late"):
-                    conn.execute("DELETE FROM hr_day_marks WHERE user_id=? AND day=? AND kind=?",
-                                 (user_id, day, target))
-                elif target == "times":
-                    conn.execute("UPDATE daily_attendance SET checkin_time=NULL, checkout_time=NULL "
-                                 "WHERE user_id=? AND date=?", (user_id, day))
-                    _sync_overtime(conn, user_id, day, None, None)
-                else:
-                    raise ValueError("Say what to remove.")
-                what = {"leave": "leave removed", "wfh": "work from home removed",
-                        "office_work": "outside office work removed",
-                        "excuse_late": "late excuse removed", "times": "in/out times removed"}[target]
+            what = _mutate(conn, user_id, day, action, data, reason, editor_id, before)
     finally:
         conn.close()
 
@@ -219,13 +241,129 @@ def apply_edit(editor_id: str, user_id: str, day: str, action: str, data: dict,
                          (user_id, day, action, json.dumps(before), json.dumps(after), reason, editor_id))
     finally:
         conn.close()
-    if user_id != editor_id:
-        _tell(user_id, day, what, reason)
     return {"message": what[0].upper() + what[1:], "state": after}
 
 
-def _tell(user_id: str, day: str, what: str, reason: str) -> None:
-    """Best effort: a failed message never undoes the correction."""
+def _summary(action: str, data: dict) -> str:
+    if action == "times":
+        cin, cout = str(data.get("checkin") or ""), str(data.get("checkout") or "")
+        return f"times {cin} - {cout}" if cout else f"in time {cin}"
+    if action == "remove":
+        return f"remove {_REMOVABLE.get(data.get('what'), 'entry')}"
+    return {"office_work": "outside office work (full day)",
+            "excuse_late": "excuse late arrival"}[action]
+
+
+def request_change(user_id: str, day: str, action: str, data: dict, reason: str) -> dict:
+    """A person asks for a correction to their own day. Noorish's own apply at once."""
+    if action not in REQUESTABLE:
+        raise ValueError("Apply for leave or work from home from the calendar."
+                         if action in ("leave", "wfh") else "Unknown change.")
+    _checked(user_id, day, action)
+    if day > _today():
+        raise ValueError("Only today or a past day can be corrected.")
+    reason = str(reason or "").strip()[:300]
+    if user_id == EDITOR_ID:
+        return {"pending": False, **apply_edit(EDITOR_ID, user_id, day, action, data, reason)}
+    if not reason:
+        raise ValueError("Say why, so Noorish can approve it.")
+    payload = {k: str(data.get(k) or "").strip() for k in ("checkin", "checkout", "what") if data.get(k)}
+
+    conn = _write_conn()
+    try:   # try the change and undo it, so a request that can't work is refused now
+        _mutate(conn, user_id, day, action, payload, reason, EDITOR_ID, day_state(user_id, day))
+    finally:
+        conn.rollback()
+        conn.close()
+
+    what = payload.get("what", "")
+    conn = get_connection()
+    try:
+        with conn:
+            # asking again about the same thing replaces the earlier request
+            for rid, old in conn.execute(
+                    "SELECT id, payload FROM day_requests WHERE user_id=? AND day=? AND action=? "
+                    "AND status='pending'", (user_id, day, action)).fetchall():
+                if json.loads(old or "{}").get("what", "") == what:
+                    conn.execute("UPDATE day_requests SET status='cancelled' WHERE id=?", (rid,))
+            rid = conn.execute(
+                "INSERT INTO day_requests (user_id, day, action, payload, reason) VALUES (?,?,?,?,?)",
+                (user_id, day, action, json.dumps(payload), reason)).lastrowid
+    finally:
+        conn.close()
+    name = next(p["name"] for p in people() if p["id"] == user_id)
+    _tell(EDITOR_ID, f"{name} asks to correct {day}: {_summary(action, payload)}. Reason: {reason}. "
+                     "Approve or reject it on the Lumina Calendar.")
+    return {"pending": True, "request_id": rid, "message": "Sent to Noorish for approval"}
+
+
+def pending_requests(user_id: str | None = None) -> list:
+    """Requests waiting for Noorish, everyone's or one person's."""
+    sql = "SELECT id, user_id, day, action, payload, reason FROM day_requests WHERE status='pending'"
+    conn = get_connection()
+    try:
+        rows = conn.execute(sql + (" AND user_id=?" if user_id else "") + " ORDER BY day, id",
+                            (user_id,) if user_id else ()).fetchall()
+    finally:
+        conn.close()
+    return [{"id": r[0], "user_id": r[1], "day": r[2], "action": r[3], "reason": r[5],
+             "summary": _summary(r[3], json.loads(r[4] or "{}"))} for r in rows]
+
+
+def _move(request_id: int, to: str, frm: str = "pending", by: str = "", note: str = "") -> bool:
+    conn = get_connection()
+    try:
+        with conn:
+            return conn.execute(
+                "UPDATE day_requests SET status=?, decided_by=?, note=?, decided_at=datetime('now') "
+                "WHERE id=? AND status=?", (to, by, note, request_id, frm)).rowcount == 1
+    finally:
+        conn.close()
+
+
+def _request_row(request_id: int):
+    conn = get_connection()
+    try:
+        return conn.execute("SELECT user_id, day, action, payload, reason FROM day_requests WHERE id=?",
+                            (request_id,)).fetchone()
+    finally:
+        conn.close()
+
+
+def decide_request(approver_id: str, request_id: int, approve: bool, note: str = "") -> dict:
+    """Noorish approves (the change is made) or rejects a request."""
+    if approver_id != EDITOR_ID:
+        raise PermissionError("Only Noorish can approve corrections.")
+    row = _request_row(request_id)
+    # claimed first, so two clicks can't apply it twice
+    if not row or not _move(request_id, "deciding", by=approver_id):
+        raise ValueError("That request is no longer waiting.")
+    user_id, day, action, payload, reason = row
+    data = json.loads(payload or "{}")
+    note = str(note or "").strip()[:300]
+    if approve:
+        try:
+            apply_edit(EDITOR_ID, user_id, day, action, data, reason)
+        except Exception:
+            _move(request_id, "pending", frm="deciding")
+            raise
+    _move(request_id, "approved" if approve else "rejected", frm="deciding", by=approver_id, note=note)
+    text = (f"Noorish {'approved' if approve else 'did not approve'} your correction for {day}: "
+            f"{_summary(action, data)}.")
+    _tell(user_id, f"{text} Note: {note}" if note else text)
+    return {"message": "Approved" if approve else "Rejected"}
+
+
+def cancel_request(user_id: str, request_id: int) -> None:
+    row = _request_row(request_id)
+    if not row or row[0] != user_id:
+        raise PermissionError("That is not your request.")
+    if not _move(request_id, "cancelled", by=user_id):
+        raise ValueError("That request is no longer waiting.")
+
+
+def _tell(user_id: str, text: str) -> None:
+    """Best effort: a failed message never undoes anything."""
     try:
         import wa_outbox
         from utils import _load_employees
@@ -233,9 +371,6 @@ def _tell(user_id: str, day: str, what: str, reason: str) -> None:
                        if e.get("id") == user_id), "")
         jid = wa_outbox.wa_jid(number)
         if jid:
-            text = f"Noorish updated your {day}: {what}."
-            if reason:
-                text += f" Reason: {reason}"
             wa_outbox.enqueue(jid, text)
     except Exception:
         logger.exception("hr_edits: could not tell %s", user_id)

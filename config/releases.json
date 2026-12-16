@@ -260,5 +260,16 @@
       "If you did log in and out that day, your real times are used."
     ],
     "how": "Apply for work from home in Calendar; once approved it counts on the day."
+  },
+  {
+    "id": "2026-12-16-fix-your-own-day-on-the-calendar",
+    "date": "2026-12-16",
+    "title": "Fix your own day on the Calendar",
+    "bullets": [
+      "Wrong in or out time, outside office work or a late mark? Ask for the fix yourself",
+      "Nothing changes until Noorish approves it, and you get a WhatsApp with the answer",
+      "You can withdraw a request while it is still waiting"
+    ],
+    "how": "Open Calendar, click today or a past day, pick what to fix, type why, then Send to Noorish."
   }
 ]

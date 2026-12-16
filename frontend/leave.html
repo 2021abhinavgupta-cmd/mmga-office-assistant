@@ -71,16 +71,21 @@ body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--txt); m
     <div id="pending-list"><div style="color:var(--muted);font-size:.82rem;">No pending requests.</div></div>
   </div>
 
+  <div class="card" id="my-requests" style="display:none;">
+    <h3 style="margin-bottom:10px;">Your fix requests (waiting for Noorish)</h3>
+    <div id="my-requests-list"></div>
+  </div>
+
   <div class="card" id="edit-bar" style="display:none;">
     <label for="edit-person" style="display:inline;margin-right:8px;">Calendar of</label>
     <select id="edit-person" onchange="pickPerson(this.value)" style="width:auto;min-width:200px;">
-      <option value="">Me (apply for leave)</option>
+      <option value="">Me</option>
     </select>
-    <span class="ot-hint" id="edit-hint" style="margin-left:10px;">Pick a name to correct that person's days.</span>
+    <span class="ot-hint" id="edit-hint" style="margin-left:10px;">Pick a name to view their days.</span>
   </div>
 
   <div id="cal"></div>
-  <div class="ot-hint" style="margin-top:8px;">Click a weekday to apply for leave or work from home.Public holidays and work-from-home / office days are set by HR.</div>
+  <div class="ot-hint" style="margin-top:8px;">Click a coming weekday to apply for leave or work from home. Click today or a past day to ask for a fix (Noorish approves it). Public holidays and work-from-home / office days are set by HR.</div>
 </div>
 
 <div class="modal-bg" id="apply-modal">
@@ -109,15 +114,12 @@ body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--txt); m
 
 <div class="modal-bg" id="edit-modal">
   <div class="modal" style="width:440px;max-width:94vw;">
-    <h3 id="edit-title">Edit day</h3>
+    <h3 id="edit-title">Fix a day</h3>
     <div class="ot-hint" id="edit-now" style="margin:4px 0 10px;"></div>
     <label for="edit-action">What to change</label>
     <select id="edit-action" onchange="editFields()">
       <option value="times">Fix in / out time</option>
-      <option value="leave:full">Mark full day leave</option>
-      <option value="leave:half">Mark half day leave</option>
       <option value="office_work">Outside office work (full day)</option>
-      <option value="wfh">Work from home</option>
       <option value="excuse_late">Excuse late arrival</option>
       <option value="remove:leave">Remove leave</option>
       <option value="remove:wfh">Remove work from home</option>
@@ -129,11 +131,14 @@ body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--txt); m
       <div style="flex:1"><label for="edit-in">In</label><input type="time" id="edit-in" /></div>
       <div style="flex:1"><label for="edit-out">Out</label><input type="time" id="edit-out" /></div>
     </div>
-    <label for="edit-reason">Reason (they will see it)</label>
+    <label for="edit-reason" id="edit-reason-label">Reason (Noorish will see it)</label>
     <input type="text" id="edit-reason" maxlength="200" placeholder="e.g. was at a client shoot" />
     <div class="modal-actions">
       <button class="btn-cancel" onclick="closeEdit()">Cancel</button>
-      <button class="btn-submit" id="edit-save" onclick="saveEdit()">Save change</button>
+      <button class="btn-submit" id="edit-save" onclick="saveEdit()">Send to Noorish</button>
+    </div>
+    <div class="modal-actions" id="edit-apply-row">
+      <button class="btn-cancel" onclick="closeEdit(); openApplyModal(editDay)">Apply for leave or work from home instead</button>
     </div>
   </div>
 </div>
@@ -158,44 +163,80 @@ function toast(m,t="ok"){
 
 let pickedDate = null;
 
-// Noorish only: the person whose calendar she is correcting ("" = her normal own view)
+// Noorish only: whose calendar she is looking at ("" = her own). Viewing only.
 const IS_EDITOR = UID === "emp009";
 let editPerson = "", editDay = "";
+let fixRequests = [];
 const personQuery = () => editPerson ? `&person=${encodeURIComponent(editPerson)}` : "";
+const viewingOther = () => !!editPerson && editPerson !== UID;
+const todayISO = () => new Date().toLocaleDateString("en-CA");
 
 async function loadPeople(){
   if (!IS_EDITOR) return;
   const r = await fetch(`${API}/api/hr/people`);
   if (!r.ok) return;
   const sel = document.getElementById("edit-person");
-  (await r.json()).people.forEach(p => sel.add(new Option(p.id === UID ? `${p.name} (my own, edit)` : p.name, p.id)));
+  (await r.json()).people.filter(p => p.id !== UID).forEach(p => sel.add(new Option(p.name, p.id)));
   document.getElementById("edit-bar").style.display = "";
 }
 
 function pickPerson(id){
   editPerson = id;
-  document.getElementById("edit-hint").textContent = id ? "Click a day to change it. They get a WhatsApp." : "Pick a name to correct that person's days.";
+  document.getElementById("edit-hint").textContent = id ? "Viewing only. They ask for fixes from their own calendar." : "Pick a name to view their days.";
   renderCalendar();
   loadBalance();
 }
 
+async function fetchRequests(){
+  const r = await fetch(`${API}/api/hr/requests`);
+  fixRequests = r.ok ? (await r.json()).requests : [];
+  showMyRequests();
+  return fixRequests;
+}
+
+function showMyRequests(){
+  const mine = fixRequests.filter(x => x.user_id === UID);
+  document.getElementById("my-requests").style.display = mine.length ? "" : "none";
+  document.getElementById("my-requests-list").innerHTML = mine.map(x => `
+    <div class="pending-row">
+      <span>${esc(leaveDate(x.day))}: ${esc(x.summary)}</span>
+      <span class="pending-actions"><button class="btn-cancel" onclick="withdrawFix(${x.id})">Withdraw</button></span>
+    </div>`).join("");
+}
+
+async function withdrawFix(id){
+  const r = await fetch(`${API}/api/hr/requests/${id}/cancel`, {method:"POST"});
+  const d = await r.json();
+  if (!r.ok){ toast(d.error || "Couldn't withdraw","err"); return; }
+  toast("Request withdrawn");
+  renderCalendar();
+}
+
 async function openEdit(day){
-  const r = await fetch(`${API}/api/hr/day?date=${day}${personQuery()}`);
+  const r = await fetch(`${API}/api/hr/day?date=${day}`);
   if (!r.ok){ toast("Couldn't open that day","err"); return; }
   const s = await r.json();
   editDay = day;
-  const sel = document.getElementById("edit-person");
-  document.getElementById("edit-title").textContent = `${sel.options[sel.selectedIndex].text}: ${leaveDate(day)}`;
+  document.getElementById("edit-title").textContent = `Fix ${leaveDate(day)}`;
   const now = [s.checkin ? `In ${fmt12(s.checkin)}, out ${s.checkout ? fmt12(s.checkout) : "not recorded"}` : "No in/out time"];
   if (s.leave) now.push(`${s.leave.type === "half" ? "Half-day" : "Full-day"} leave (${s.leave.status})`);
   if (s.wfh) now.push("Work from home");
   if (s.office_work) now.push("Outside office work");
   if (s.excused) now.push("Late arrival excused");
   document.getElementById("edit-now").textContent = "Now: " + now.join(" · ");
-  document.getElementById("edit-action").value = "times";
+  // only offer to remove what is actually there
+  const has = {"remove:leave": s.leave, "remove:wfh": s.wfh, "remove:office_work": s.office_work,
+               "remove:excuse_late": s.excused, "remove:times": s.checkin || s.checkout};
+  const sel = document.getElementById("edit-action");
+  [...sel.options].forEach(o => { if (o.value in has) o.hidden = o.disabled = !has[o.value]; });
+  sel.value = "times";
   document.getElementById("edit-in").value = s.checkin;
   document.getElementById("edit-out").value = s.checkout;
   document.getElementById("edit-reason").value = "";
+  document.getElementById("edit-reason-label").textContent = IS_EDITOR ? "Reason" : "Reason (Noorish will see it)";
+  document.getElementById("edit-save").textContent = IS_EDITOR ? "Save change" : "Send to Noorish";
+  const dow = GCal.parse(day).getDay();
+  document.getElementById("edit-apply-row").style.display = dow === 0 || dow === 6 ? "none" : "";
   editFields();
   document.getElementById("edit-modal").classList.add("open");
 }
@@ -207,9 +248,9 @@ function closeEdit(){ document.getElementById("edit-modal").classList.remove("op
 
 async function saveEdit(){
   const [action, arg] = document.getElementById("edit-action").value.split(":");
-  const body = {person: editPerson, date: editDay, action, reason: document.getElementById("edit-reason").value,
+  const body = {date: editDay, action, reason: document.getElementById("edit-reason").value,
     checkin: document.getElementById("edit-in").value, checkout: document.getElementById("edit-out").value};
-  if (action === "leave") body.leave_type = arg;
+  if (action !== "times"){ delete body.checkin; delete body.checkout; }
   if (action === "remove") body.what = arg;
   const btn = document.getElementById("edit-save");
   btn.disabled = true;
@@ -250,9 +291,10 @@ async function loadCalendarEvents(startISO, endISO){
   for (let d = new Date(s.getFullYear(), s.getMonth(), 1); d <= e; d = new Date(d.getFullYear(), d.getMonth()+1, 1))
     months.push([d.getFullYear(), d.getMonth()+1]);
 
-  const [officeRes, teamRes, ...monthRes] = await Promise.all([
+  const [officeRes, teamRes, fixes, ...monthRes] = await Promise.all([
     fetch(`${API}/api/office-calendar?start=${startISO}&end=${endISO}`).then(r => r.ok ? r.json() : {events:[]}).catch(() => ({events:[]})),
     fetch(`${API}/api/leave/team?start=${startISO}&end=${endISO}`).then(r => r.ok ? r.json() : {leaves:[]}).catch(() => ({leaves:[]})),
+    fetchRequests().catch(() => []),
     ...months.map(([y,m]) => fetch(`${API}/api/leave/calendar?year=${y}&month=${m}${personQuery()}`).then(r => r.ok ? r.json() : {days:{}}).catch(() => ({days:{}}))),
   ]);
 
@@ -291,6 +333,9 @@ async function loadCalendarEvents(startISO, endISO){
     if (info.late && st !== "half")
       out.push({source:"worked", title:"Late check-in", start:ds, end:ds, style:"ring", color:"#fbbf24"});
   }));
+  if (!viewingOther())
+    fixes.filter(x => x.user_id === UID && x.day >= startISO && x.day <= endISO).forEach(x =>
+      out.push({source:"worked", title:"Fix requested — awaiting approval", start:x.day, end:x.day, style:"ring", color:"#fb923c", fix:true}));
   return out;
 }
 
@@ -300,13 +345,19 @@ const cal = GCal.create({
   sources: Object.entries(LAYERS).map(([id,l]) => ({id, label:l.label, color:l.color})),
   loadEvents: loadCalendarEvents,
   onDayClick: dstr => {
-    if (editPerson){ openEdit(dstr); return; }
+    if (viewingOther()){ toast("Viewing only. They ask for fixes from their own calendar."); return; }
+    if (dstr <= todayISO()){ openEdit(dstr); return; }
     const dow = GCal.parse(dstr).getDay();
     if (dow === 0 || dow === 6){ toast("Weekends don't need leave"); return; }
     openApplyModal(dstr);
   },
   onEventClick: ev => {
-    if (editPerson){ openEdit(ev.start); return; }
+    if (viewingOther()){
+      if (ev.source === "team" && ev.teamDay) GCal.showTeamDay(ev.teamDay);
+      else toast(`${ev.title} (viewing only)`);
+      return;
+    }
+    if (ev.source === "worked"){ openEdit(ev.start); return; }
     if (ev.source === "rejected"){
       toast(`Your request for ${ev.start} was rejected. Check WhatsApp/email for the reason, or apply again.`);
     } else if (ev.source === "leave"){
@@ -395,25 +446,26 @@ async function loadPending(){
   try{
     const r = await fetch(`${API}/api/leave/pending?user_id=${encodeURIComponent(UID)}`);
     const d = await r.json();
-    const wrap = document.getElementById("pending-list");
-    if (!d.pending || !d.pending.length){
-      wrap.innerHTML = '<div style="color:var(--muted);font-size:.82rem;">No pending requests.</div>';
-      return;
-    }
-    wrap.innerHTML = d.pending.map(p => {
+    const buttons = (fn, id) => IS_HR ? `
+          <button class="btn-approve" onclick="${fn}(${id},'approve')">Approve</button>
+          <button class="btn-reject" onclick="${fn}(${id},'reject')">Reject</button>` : '<span style="color:var(--muted);font-size:.75rem;">view only</span>';
+    const rows = (d.pending || []).map(p => {
       const who = esc(empName(p.user_id));
       const filedBy = p.created_by && p.created_by !== p.user_id
         ? ` — filed by ${esc(empName(p.created_by))}` : "";
       return `
       <div class="pending-row">
         <span>${who}${filedBy} — ${esc(p.start_date)}${p.start_date!==p.end_date?" to "+esc(p.end_date):""} (${esc({full:"full day leave", half:"half day leave", wfh:"work from home"}[p.leave_type] || p.leave_type)})${p.reason?" — "+esc(p.reason):""}</span>
-        <span class="pending-actions">${IS_HR ? `
-          <button class="btn-approve" onclick="decide(${p.id},'approve')">Approve</button>
-          <button class="btn-reject" onclick="decide(${p.id},'reject')">Reject</button>` : '<span style="color:var(--muted);font-size:.75rem;">view only</span>'}
-        </span>
-      </div>
-    `;
-    }).join("");
+        <span class="pending-actions">${buttons("decide", p.id)}</span>
+      </div>`;
+    });
+    if (IS_EDITOR) (await fetchRequests()).filter(x => x.user_id !== UID).forEach(x => rows.push(`
+      <div class="pending-row">
+        <span>${esc(empName(x.user_id))} — ${esc(x.day)} (fix: ${esc(x.summary)}) — ${esc(x.reason)}</span>
+        <span class="pending-actions">${buttons("decideFix", x.id)}</span>
+      </div>`));
+    document.getElementById("pending-list").innerHTML = rows.join("")
+      || '<div style="color:var(--muted);font-size:.82rem;">No pending requests.</div>';
   }catch(e){ toast("Couldn't load pending requests","err"); }
 }
 
@@ -448,6 +500,23 @@ async function decide(id, action){
   }catch(e){ toast("Network error","err"); }
 }
 
+async function decideFix(id, action){
+  let reason = "";
+  if (action === "reject"){
+    reason = prompt("Reason for rejecting (optional — the person is told):");
+    if (reason === null) return;
+  }
+  try{
+    const r = await fetch(`${API}/api/hr/requests/${id}/${action}`, {
+      method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({reason}),
+    });
+    const d = await r.json();
+    if (!r.ok){ toast(d.error || "Failed", "err"); return; }
+    toast(d.message);
+    loadPending(); loadBalance(); renderCalendar();
+  }catch(e){ toast("Network error","err"); }
+}
+
 async function showApprovedInfo(dstr, leaveId, isWfh){
   const today = new Date().toISOString().slice(0,10);
   if (leaveId && dstr > today){
@@ -466,7 +535,7 @@ async function showApprovedInfo(dstr, leaveId, isWfh){
     }catch(e){ toast("Network error","err"); }
     return;
   }
-  toast(`${dstr} is an approved ${isWfh ? "work from home" : "leave"} day. Ask an approver (Noorish, Vidit or Kshitij) if it needs to change.`);
+  openEdit(dstr);   // already started: ask for a fix
 }
 
 let subjectTouched = false, bodyTouched = false;

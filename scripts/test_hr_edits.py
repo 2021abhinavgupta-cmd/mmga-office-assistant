@@ -1,7 +1,7 @@
-"""Noorish (HR) fixes anyone's day from the Calendar: times, leave on their behalf,
+"""The corrections themselves (what Noorish's approval applies): times, leave,
 outside office work, work from home, excusing a late mark and removing an entry.
-Only Noorish may; every change is logged, the person is told, and the calendar,
-leave balance, late rule and overtime follow."""
+Every change is logged and the calendar, leave balance, late rule and overtime
+follow. Who may ask and approve is in test_day_requests.py."""
 import os
 import sys
 import tempfile
@@ -91,7 +91,6 @@ edit("times", "2026-12-15", {"checkin": "10:30", "checkout": "20:30"})
 check("times saved", tuple(one("SELECT checkin_time, checkout_time FROM daily_attendance WHERE user_id='emp002' AND date='2026-12-15'")) == ("10:30:00", "20:30:00"))
 check("late penalty gone", not late_rule.half_days("emp002", "2026-12") and cal("2026-12-15")["status"] == "full")
 check("overtime follows new times", one("SELECT ot_hours FROM overtime_ledger WHERE user_id='emp002' AND date='2026-12-15'")[0] == 1.0)
-check("person told", bool(SENT) and "2026-12-15" in SENT[-1][1])
 log = one("SELECT action, old_value, new_value, reason, editor FROM hr_edit_log ORDER BY id DESC")
 check("logged old and new", log[0] == "times" and "12:20" in log[1] and "10:30" in log[2] and log[3] == "told me" and log[4] == "emp009")
 refused("out before in", "emp009", "emp002", "2026-12-15", "times", {"checkin": "19:00", "checkout": "10:00"})
@@ -136,9 +135,8 @@ check("excused", "2026-12-10" not in late_rule.late_days("emp002", "2026-12"))
 # work from home on their behalf, and Noorish editing her own day
 edit("wfh", "2026-12-08")
 check("wfh shown", cal("2026-12-08").get("wfh") == "approved")
-n = len(SENT)
 edit("office_work", "2026-12-15", user="emp009")
-check("noorish edits her own, no message to herself", cal("2026-12-15", "emp009")["status"] == "full" and len(SENT) == n)
+check("noorish edits her own", cal("2026-12-15", "emp009")["status"] == "full")
 
 state = hr_edits.day_state("emp002", "2026-12-15")
 check("day state for the editor", state["checkin"] == "10:30" and state["checkout"] == "20:30")

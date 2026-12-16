@@ -302,6 +302,13 @@ def init_db():
             reason TEXT DEFAULT '', editor TEXT DEFAULT '',
             created_at TEXT DEFAULT (datetime('now')))""")
 
+        # A person's own request for a correction; applied only when Noorish approves.
+        conn.execute("""CREATE TABLE IF NOT EXISTS day_requests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, day TEXT NOT NULL,
+            action TEXT NOT NULL, payload TEXT DEFAULT '{}', reason TEXT DEFAULT '',
+            status TEXT DEFAULT 'pending', decided_by TEXT DEFAULT '', note TEXT DEFAULT '',
+            created_at TEXT DEFAULT (datetime('now')), decided_at TEXT)""")
+
         conn.execute("""CREATE TABLE IF NOT EXISTS overtime_ledger (
             id           INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id      TEXT NOT NULL,
