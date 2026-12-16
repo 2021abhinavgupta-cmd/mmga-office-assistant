@@ -849,6 +849,9 @@ def attendance_export_sheets():
         except (TypeError, ValueError):
             continue
         comp_off_by_user_month[c_key] = comp_off_by_user_month.get(c_key, 0.0) + (c_days or 0.0)
+    # outside office work marked by HR: a full day whatever was clocked, no overtime
+    cursor.execute("SELECT user_id, day FROM hr_day_marks WHERE kind='office_work'")
+    office_work = {(r[0], r[1]) for r in cursor.fetchall()}
     conn.close()
 
     def _is_holiday(dstr):
@@ -877,6 +880,8 @@ def attendance_export_sheets():
     def _work_mode(uid, dstr):
         slot = cal_by_day.get(dstr) or {}
         bits = ([f"Holiday: {slot['holiday']}"] if slot.get("holiday") else []) + _modes(uid, dstr)
+        if (uid, dstr) in office_work:
+            bits.append("Office work (outside)")
         late, half = _late(uid, dstr)
         if late:
             bits.append("Late check-in (half day)" if half else "Late check-in")
@@ -975,6 +980,8 @@ def attendance_export_sheets():
                                           is_approved_leave=_is_approved_leave_day(uid, d),
                                           is_holiday=_is_holiday(d),
                                           late_half=_late(uid, d)[1])
+        if (uid, d) in office_work:
+            day_type = "Full Day"
         cin_obj, cout_obj = _parse_time_obj(cin), _parse_time_obj(cout)
         ws_all.append([_date.fromisoformat(d), cin_obj, cout_obj, format_user(uid),
                        completed, carried, day_type, "", "", _work_mode(uid, d)])
@@ -1063,6 +1070,8 @@ def attendance_export_sheets():
                     is_holiday=_is_holiday(dstr),
                     late_half=_late(uid, dstr)[1])
                 overtime = _overtime_hours(hrs)
+                if (uid, dstr) in office_work:
+                    day_type, overtime = "Full Day", None
                 completed, carried = task_counts.get((uid, dstr), (0, 0))
                 cin_obj, cout_obj = _parse_time_obj(cin), _parse_time_obj(cout)
                 ws.append([d, d.strftime("%A"), cin_obj, cout_obj,

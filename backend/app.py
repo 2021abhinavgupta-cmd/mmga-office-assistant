@@ -132,6 +132,8 @@ app.register_blueprint(ops_bp)
 app.register_blueprint(sheets_sync_bp)
 app.register_blueprint(companion_bp)
 app.register_blueprint(leave_bp)
+from routes.hr_edits import hr_edits_bp
+app.register_blueprint(hr_edits_bp)
 app.register_blueprint(office_calendar_bp)
 app.register_blueprint(org_bp)
 from routes.alexa import alexa_bp

@@ -71,6 +71,14 @@ body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--txt); m
     <div id="pending-list"><div style="color:var(--muted);font-size:.82rem;">No pending requests.</div></div>
   </div>
 
+  <div class="card" id="edit-bar" style="display:none;">
+    <label for="edit-person" style="display:inline;margin-right:8px;">Calendar of</label>
+    <select id="edit-person" onchange="pickPerson(this.value)" style="width:auto;min-width:200px;">
+      <option value="">Me (apply for leave)</option>
+    </select>
+    <span class="ot-hint" id="edit-hint" style="margin-left:10px;">Pick a name to correct that person's days.</span>
+  </div>
+
   <div id="cal"></div>
   <div class="ot-hint" style="margin-top:8px;">Click a weekday to apply for leave or work from home.Public holidays and work-from-home / office days are set by HR.</div>
 </div>
@@ -99,6 +107,37 @@ body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--txt); m
   </div>
 </div>
 
+<div class="modal-bg" id="edit-modal">
+  <div class="modal" style="width:440px;max-width:94vw;">
+    <h3 id="edit-title">Edit day</h3>
+    <div class="ot-hint" id="edit-now" style="margin:4px 0 10px;"></div>
+    <label for="edit-action">What to change</label>
+    <select id="edit-action" onchange="editFields()">
+      <option value="times">Fix in / out time</option>
+      <option value="leave:full">Mark full day leave</option>
+      <option value="leave:half">Mark half day leave</option>
+      <option value="office_work">Outside office work (full day)</option>
+      <option value="wfh">Work from home</option>
+      <option value="excuse_late">Excuse late arrival</option>
+      <option value="remove:leave">Remove leave</option>
+      <option value="remove:wfh">Remove work from home</option>
+      <option value="remove:office_work">Remove outside office work</option>
+      <option value="remove:excuse_late">Remove late excuse</option>
+      <option value="remove:times">Remove in / out time</option>
+    </select>
+    <div id="edit-times" style="display:flex;gap:8px;">
+      <div style="flex:1"><label for="edit-in">In</label><input type="time" id="edit-in" /></div>
+      <div style="flex:1"><label for="edit-out">Out</label><input type="time" id="edit-out" /></div>
+    </div>
+    <label for="edit-reason">Reason (they will see it)</label>
+    <input type="text" id="edit-reason" maxlength="200" placeholder="e.g. was at a client shoot" />
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeEdit()">Cancel</button>
+      <button class="btn-submit" id="edit-save" onclick="saveEdit()">Save change</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script>
@@ -118,6 +157,74 @@ function toast(m,t="ok"){
 }
 
 let pickedDate = null;
+
+// Noorish only: the person whose calendar she is correcting ("" = her normal own view)
+const IS_EDITOR = UID === "emp009";
+let editPerson = "", editDay = "";
+const personQuery = () => editPerson ? `&person=${encodeURIComponent(editPerson)}` : "";
+
+async function loadPeople(){
+  if (!IS_EDITOR) return;
+  const r = await fetch(`${API}/api/hr/people`);
+  if (!r.ok) return;
+  const sel = document.getElementById("edit-person");
+  (await r.json()).people.forEach(p => sel.add(new Option(p.id === UID ? `${p.name} (my own, edit)` : p.name, p.id)));
+  document.getElementById("edit-bar").style.display = "";
+}
+
+function pickPerson(id){
+  editPerson = id;
+  document.getElementById("edit-hint").textContent = id ? "Click a day to change it. They get a WhatsApp." : "Pick a name to correct that person's days.";
+  renderCalendar();
+  loadBalance();
+}
+
+async function openEdit(day){
+  const r = await fetch(`${API}/api/hr/day?date=${day}${personQuery()}`);
+  if (!r.ok){ toast("Couldn't open that day","err"); return; }
+  const s = await r.json();
+  editDay = day;
+  const sel = document.getElementById("edit-person");
+  document.getElementById("edit-title").textContent = `${sel.options[sel.selectedIndex].text}: ${leaveDate(day)}`;
+  const now = [s.checkin ? `In ${fmt12(s.checkin)}, out ${s.checkout ? fmt12(s.checkout) : "not recorded"}` : "No in/out time"];
+  if (s.leave) now.push(`${s.leave.type === "half" ? "Half-day" : "Full-day"} leave (${s.leave.status})`);
+  if (s.wfh) now.push("Work from home");
+  if (s.office_work) now.push("Outside office work");
+  if (s.excused) now.push("Late arrival excused");
+  document.getElementById("edit-now").textContent = "Now: " + now.join(" · ");
+  document.getElementById("edit-action").value = "times";
+  document.getElementById("edit-in").value = s.checkin;
+  document.getElementById("edit-out").value = s.checkout;
+  document.getElementById("edit-reason").value = "";
+  editFields();
+  document.getElementById("edit-modal").classList.add("open");
+}
+
+function editFields(){
+  document.getElementById("edit-times").style.display = document.getElementById("edit-action").value === "times" ? "flex" : "none";
+}
+function closeEdit(){ document.getElementById("edit-modal").classList.remove("open"); }
+
+async function saveEdit(){
+  const [action, arg] = document.getElementById("edit-action").value.split(":");
+  const body = {person: editPerson, date: editDay, action, reason: document.getElementById("edit-reason").value,
+    checkin: document.getElementById("edit-in").value, checkout: document.getElementById("edit-out").value};
+  if (action === "leave") body.leave_type = arg;
+  if (action === "remove") body.what = arg;
+  const btn = document.getElementById("edit-save");
+  btn.disabled = true;
+  try{
+    const r = await fetch(`${API}/api/hr/edit`, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)});
+    const d = await r.json();
+    if (!r.ok){ toast(d.error || "Couldn't save","err"); return; }
+    closeEdit();
+    toast(d.message);
+    renderCalendar();
+    loadBalance();
+  }catch(e){ toast("Couldn't save","err"); }
+  finally{ btn.disabled = false; }
+}
+loadPeople();
 if (IS_HR || IS_VIEWER) document.getElementById("oc-link").style.display = "";
 
 const LAYERS = {
@@ -146,7 +253,7 @@ async function loadCalendarEvents(startISO, endISO){
   const [officeRes, teamRes, ...monthRes] = await Promise.all([
     fetch(`${API}/api/office-calendar?start=${startISO}&end=${endISO}`).then(r => r.ok ? r.json() : {events:[]}).catch(() => ({events:[]})),
     fetch(`${API}/api/leave/team?start=${startISO}&end=${endISO}`).then(r => r.ok ? r.json() : {leaves:[]}).catch(() => ({leaves:[]})),
-    ...months.map(([y,m]) => fetch(`${API}/api/leave/calendar?year=${y}&month=${m}`).then(r => r.ok ? r.json() : {days:{}}).catch(() => ({days:{}}))),
+    ...months.map(([y,m]) => fetch(`${API}/api/leave/calendar?year=${y}&month=${m}${personQuery()}`).then(r => r.ok ? r.json() : {days:{}}).catch(() => ({days:{}}))),
   ]);
 
   const out = [];
@@ -175,7 +282,9 @@ async function loadCalendarEvents(startISO, endISO){
     if (info.rejected)
       out.push({source:"rejected", title:"Request rejected", start:ds, end:ds, style:"ring", color:"#9aa0a6", rejectedDay:true});
     // a rejected request must not hide the day's real attendance: show both chips
-    if (st === "full")
+    if (info.office_work)
+      out.push({source:"worked", title:"Outside office work (full day)", start:ds, end:ds, style:"fill", color:"#22d3a0"});
+    else if (st === "full")
       out.push({source:"worked", title:`Full day worked${info.hours ? " ("+fmtHM(info.hours)+")" : ""}`, start:ds, end:ds, style:"dot", color:"#22d3a0"});
     else if (st === "half")
       out.push({source:"worked", title:`${info.late ? "Half day (late check-in)" : "Half day worked"}${info.hours ? " ("+fmtHM(info.hours)+")" : ""}`, start:ds, end:ds, style:"dot", color:"#fbbf24"});
@@ -191,11 +300,13 @@ const cal = GCal.create({
   sources: Object.entries(LAYERS).map(([id,l]) => ({id, label:l.label, color:l.color})),
   loadEvents: loadCalendarEvents,
   onDayClick: dstr => {
+    if (editPerson){ openEdit(dstr); return; }
     const dow = GCal.parse(dstr).getDay();
     if (dow === 0 || dow === 6){ toast("Weekends don't need leave"); return; }
     openApplyModal(dstr);
   },
   onEventClick: ev => {
+    if (editPerson){ openEdit(ev.start); return; }
     if (ev.source === "rejected"){
       toast(`Your request for ${ev.start} was rejected. Check WhatsApp/email for the reason, or apply again.`);
     } else if (ev.source === "leave"){
@@ -220,7 +331,7 @@ function leaveDate(iso){
 
 async function loadBalance(){
   try{
-    const r = await fetch(`${API}/api/leave/balance?user_id=${encodeURIComponent(UID)}`);
+    const r = await fetch(`${API}/api/leave/balance?user_id=${encodeURIComponent(UID)}${personQuery()}`);
     const d = await r.json();
     const otHours = d.ot_pending_hours || 0;
     const otThreshold = d.ot_conversion_hours || 24;

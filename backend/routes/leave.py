@@ -64,13 +64,19 @@ def _require_hr() -> tuple[str, tuple | None]:
     return uid, None
 
 
+def _viewed(uid: str) -> str:
+    """Whose calendar is being read: your own, or anyone's when HR asks with ?person=."""
+    person = request.args.get("person", "")
+    return person if person and uid == HR_USER_ID else uid
+
+
 @leave_bp.route("/api/leave/balance", methods=["GET"])
 def leave_balance():
     uid, err = _require_session()
     if err:
         return err
     year = request.args.get("year", type=int)
-    return jsonify(leave_store.get_balance(uid, year=year))
+    return jsonify(leave_store.get_balance(_viewed(uid), year=year))
 
 
 @leave_bp.route("/api/leave/calendar", methods=["GET"])
@@ -84,7 +90,7 @@ def leave_calendar():
         return jsonify({"error": "year and month (1-12) required"}), 400
     if not (2000 <= year <= 2100):
         return jsonify({"error": "year out of range"}), 400
-    return jsonify({"days": leave_store.calendar_days(uid, year, month)})
+    return jsonify({"days": leave_store.calendar_days(_viewed(uid), year, month)})
 
 
 @leave_bp.route("/api/leave/team", methods=["GET"])

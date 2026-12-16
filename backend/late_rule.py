@@ -85,8 +85,10 @@ def _flagged(user_id: str, month: str) -> dict:
         return {}
     holidays = leave_store._holiday_dates(late[0], late[-1])
     away = _leave_windows(user_id)
+    import hr_edits  # imported here: hr_edits imports leave_store, which imports this module lazily
+    pardoned = hr_edits.marked_days(user_id, "office_work", "excuse_late")
     return {d: cins[d] for d in late
-            if d not in holidays and not any(s <= d <= e for s, e in away)}
+            if d not in holidays and d not in pardoned and not any(s <= d <= e for s, e in away)}
 
 
 def late_days(user_id: str, month: str) -> list:

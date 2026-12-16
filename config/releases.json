@@ -239,5 +239,16 @@
       "On Mondays 'Who owns what' opens By person, with a Present button for the meeting"
     ],
     "how": "Open Daily Standup: look above the Add box. On Mondays open Who owns what and tap Present."
+  },
+  {
+    "id": "2026-12-16-hr-can-now-correct-your-attendance",
+    "date": "2026-12-16",
+    "title": "HR can now correct your attendance",
+    "bullets": [
+      "Noorish can fix in and out times, mark leave or work from home, and mark outside office work",
+      "Your Calendar, leave balance and late marks update with it",
+      "You get a WhatsApp saying what changed"
+    ],
+    "how": "If a day looks wrong, tell Noorish. Noorish: open Calendar, pick a name under 'Calendar of', click the day."
   }
 ]

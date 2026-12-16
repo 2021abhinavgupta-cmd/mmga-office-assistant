@@ -98,6 +98,9 @@ def problems(day: str) -> dict:
         if not uid or uid in EXEMPT_IDS or uid in away or (joined and day < joined):
             continue
         checkin, checkout = seen.get(uid, (None, None))
+        import hr_edits
+        if day in hr_edits.marked_days(uid, "office_work"):
+            continue                        # HR marked it as outside office work
         found = problem(checkin, checkout)
         if found:
             out[uid] = {"kind": found[0], "hours": found[1],

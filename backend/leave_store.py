@@ -294,7 +294,10 @@ def _overtime_cutoff(today: str) -> str:
 def _countable_sql() -> str:
     """Filter for unconverted overtime that can still become leave. A live
     filter like the WFH rule: expired rows are kept, they just stop counting."""
-    return _NOT_WFH_SQL + f" AND {_OT_WORKED_ON_SQL} >= '{_overtime_cutoff(today_ist())}'"
+    return (_NOT_WFH_SQL + f" AND {_OT_WORKED_ON_SQL} >= '{_overtime_cutoff(today_ist())}'"
+            # outside office work (marked by HR) earns no overtime
+            " AND NOT EXISTS (SELECT 1 FROM hr_day_marks m WHERE m.user_id = overtime_ledger.user_id "
+            "AND m.kind='office_work' AND m.day = overtime_ledger.date)")
 
 
 def _ensure_overtime_ledger(conn) -> None:
@@ -305,6 +308,9 @@ def _ensure_overtime_ledger(conn) -> None:
     conn.execute(_OVERTIME_LEDGER_DDL)
     # _NOT_WFH_SQL reads employee_leave and office_calendar in every pending sum.
     conn.execute(_DDL)
+    conn.execute("CREATE TABLE IF NOT EXISTS hr_day_marks (user_id TEXT NOT NULL, day TEXT NOT NULL, "
+                 "kind TEXT NOT NULL, reason TEXT DEFAULT '', created_by TEXT DEFAULT '', "
+                 "created_at TEXT DEFAULT (datetime('now')), UNIQUE(user_id, day, kind))")
     conn.execute("""CREATE TABLE IF NOT EXISTS office_calendar (
         id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, title TEXT DEFAULT '',
         start_date TEXT NOT NULL, end_date TEXT NOT NULL, created_by TEXT DEFAULT '',
@@ -1046,6 +1052,9 @@ def calendar_days(user_id: str, year: int, month: int) -> dict:
         logger.exception("calendar_days: late check-ins unavailable")
         late, late_half = [], set()
 
+    import hr_edits  # imported here: hr_edits imports this module
+    office_work = hr_edits.marked_days(user_id, "office_work")
+
     days_in_month = _cal.monthrange(year, month)[1]
     out = {}
     for d in range(1, days_in_month + 1):
@@ -1082,7 +1091,9 @@ def calendar_days(user_id: str, year: int, month: int) -> dict:
 
         cin, cout = att_by_date.get(dstr, (None, None))
         hrs = _hours_worked(cin, cout)
-        if hrs is None:
+        if dstr in office_work:      # outside office work: a full day whatever was clocked
+            out[dstr] = {"status": "full", "hours": hrs, "office_work": True}
+        elif hrs is None:
             out[dstr] = {"status": "none", "hours": None}
         elif hrs >= _FULL_DAY_HOURS and dstr not in late_half:   # 5h = full day, same rule as the Excel export
             out[dstr] = {"status": "full", "hours": hrs}

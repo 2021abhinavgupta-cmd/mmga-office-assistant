@@ -289,6 +289,19 @@ def init_db():
         # worked/overtime figure, feeding the leave-conversion sweep below.
         # Reuses the same 9hr/day baseline as the attendance Excel export
         # (routes/attendance.py::_FULL_DAY_HOURS/_overtime_hours).
+        # HR's per-day corrections (hr_edits.py): outside office work / excused late
+        # arrival, and the trail of every change Noorish made.
+        conn.execute("""CREATE TABLE IF NOT EXISTS hr_day_marks (
+            user_id TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL,
+            reason TEXT DEFAULT '', created_by TEXT DEFAULT '',
+            created_at TEXT DEFAULT (datetime('now')),
+            UNIQUE(user_id, day, kind))""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS hr_edit_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, day TEXT NOT NULL,
+            action TEXT NOT NULL, old_value TEXT DEFAULT '', new_value TEXT DEFAULT '',
+            reason TEXT DEFAULT '', editor TEXT DEFAULT '',
+            created_at TEXT DEFAULT (datetime('now')))""")
+
         conn.execute("""CREATE TABLE IF NOT EXISTS overtime_ledger (
             id           INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id      TEXT NOT NULL,
