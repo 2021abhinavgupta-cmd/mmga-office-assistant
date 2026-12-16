@@ -143,6 +143,47 @@ check("noorish edits her own, no message to herself", cal("2026-12-15", "emp009"
 state = hr_edits.day_state("emp002", "2026-12-15")
 check("day state for the editor", state["checkin"] == "10:30" and state["checkout"] == "20:30")
 
-os.remove(tmp_path)
+# work from home with no in/out times is a full 9h day on the calendar and in the Excel
+import io
+import datetime as dt
+import app
+import routes.attendance as ra
+from openpyxl import load_workbook
+
+leave_store.today_ist = lambda: "2026-12-16"
+ra.today_ist = lambda: "2026-12-16"
+ra._verified_admin = lambda: True
+for e in ROSTER["employees"]:
+    e["joined_date"] = "2026-12-01"
+edit("wfh", "2026-12-04")
+edit("wfh", "2026-12-18")                       # still in the future
+q("INSERT INTO office_calendar (kind,title,start_date,end_date) VALUES ('holiday','Test','2026-12-03','2026-12-03')")
+edit("wfh", "2026-12-03")                       # a holiday stays a holiday
+edit("wfh", "2026-12-02")                       # has real times: those count
+q("INSERT INTO daily_attendance (user_id,date,checkin_time,checkout_time) VALUES (?,?,?,?)",
+  ("emp002", "2026-12-02", "10:00:00", "13:00:00"))
+check("wfh no times is full on calendar", cal("2026-12-04")["status"] == "full" and cal("2026-12-04")["hours"] == 9.0)
+check("future wfh not credited", cal("2026-12-18")["status"] == "none")
+check("holiday wfh not credited", cal("2026-12-03")["status"] == "none")
+check("real times win", cal("2026-12-02")["status"] == "half")
+
+
+def excel():
+    r = app.app.test_client().get("/api/attendance/export-sheets")
+    rows = load_workbook(io.BytesIO(r.data))["Nupur"].iter_rows(min_row=5, values_only=True)
+    return {x[0].day: x for x in rows if isinstance(x[0], dt.datetime) and x[0].month == 12}
+
+
+sheet = excel()
+check("excel wfh is full day 9h", sheet[4][6] == "Full Day" and sheet[4][4] in (dt.time(9, 0), dt.timedelta(hours=9), 9 / 24))
+check("excel wfh has no overtime", not sheet[4][5] or sheet[4][5] in (dt.time(0, 0), dt.timedelta(0)))
+check("excel holiday stays holiday", sheet[3][6] == "Holiday")
+check("excel real times win", sheet[2][6] == "Half Day")
+check("excel plain absence still Leave", sheet[1][6] == "Leave")
+
+try:
+    os.remove(tmp_path)
+except PermissionError:
+    pass                                    # Windows keeps app.py's handle open
 print("FAILED: " + ", ".join(fails) if fails else "all passed")
 sys.exit(1 if fails else 0)

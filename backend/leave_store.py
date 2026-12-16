@@ -32,6 +32,7 @@ logger = logging.getLogger(__name__)
 
 ANNUAL_BASE_DAYS = 15
 OT_BASELINE_HOURS = 9.0   # overtime starts after this; kept in sync with routes/attendance.py::_FULL_DAY_HOURS
+WFH_CREDIT_HOURS = OT_BASELINE_HOURS   # hours credited for an approved WFH day with no in/out times
 OT_CONVERSION_HOURS = 24.0
 OT_EXPIRY_MONTHS = 3      # unconverted overtime stops counting this long after the day it was worked
 VALID_LEAVE_TYPES = {"full", "half", "wfh"}
@@ -1056,6 +1057,8 @@ def calendar_days(user_id: str, year: int, month: int) -> dict:
     office_work = hr_edits.marked_days(user_id, "office_work")
 
     days_in_month = _cal.monthrange(year, month)[1]
+    today = today_ist()
+    holidays = _holiday_dates(f"{year:04d}-{month:02d}-01", f"{year:04d}-{month:02d}-{days_in_month:02d}")
     out = {}
     for d in range(1, days_in_month + 1):
         dstr = f"{year:04d}-{month:02d}-{d:02d}"
@@ -1093,6 +1096,9 @@ def calendar_days(user_id: str, year: int, month: int) -> dict:
         hrs = _hours_worked(cin, cout)
         if dstr in office_work:      # outside office work: a full day whatever was clocked
             out[dstr] = {"status": "full", "hours": hrs, "office_work": True}
+        elif (not cin and wfh and wfh[0] == "approved" and dstr <= today
+              and dstr not in holidays):   # approved WFH with no times: a full office day
+            out[dstr] = {"status": "full", "hours": WFH_CREDIT_HOURS}
         elif hrs is None:
             out[dstr] = {"status": "none", "hours": None}
         elif hrs >= _FULL_DAY_HOURS and dstr not in late_half:   # 5h = full day, same rule as the Excel export

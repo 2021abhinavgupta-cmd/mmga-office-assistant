@@ -126,7 +126,7 @@ assert an.pending_for("emp007", at("2026-12-03T11:00:00")) == []
 # old cards stop showing after a week
 assert an.pending_for("emp009", at("2026-12-20T11:00:00")) == []
 
-# ── a pending leave request counts as already asked; WFH does not excuse logging in ──
+# ── a pending leave request counts as already asked; approved WFH counts as a full day ──
 SENT.clear()
 D2 = "2026-12-02"
 attend("emp002", D2, "10:00:00", "19:00:00")
@@ -134,7 +134,7 @@ for uid, status, kind in (("emp003", "pending", "full"), ("emp006", "approved", 
     q("INSERT INTO employee_leave (user_id,start_date,end_date,status,leave_type) VALUES (?,?,?,?,?)",
       (uid, D2, D2, status, kind))
 an.run_daily(at("2026-12-03T10:30:00"))
-assert not to("emp003") and len(to("emp006")) == 1
+assert not to("emp003") and not to("emp006") and len(to("emp007")) == 1
 
 # ── if queueing fails the next run tries again ──
 SENT.clear()
@@ -150,13 +150,13 @@ wa_outbox.enqueue = boom
 an.run_daily(at("2026-12-03T10:40:00"))
 wa_outbox.enqueue = real
 an.run_daily(at("2026-12-03T10:45:00"))
-assert len(to("emp006")) == 1
+assert len(to("emp007")) == 1
 
 # a Monday reminder names the Friday instead of saying "yesterday"
 SENT.clear()
 attend("emp002", "2026-12-04", "10:00:00", "19:00:00")
 an.run_daily(at("2026-12-07T10:30:00"))
-assert to("emp006") and "Yesterday" not in to("emp006")[0] and "Fri 4 Dec" in to("emp006")[0]
+assert to("emp007") and "Yesterday" not in to("emp007")[0] and "Fri 4 Dec" in to("emp007")[0]
 
 # ── web routes use the signed-in person, nothing from the request ──
 from flask import Flask  # noqa: E402

@@ -1069,6 +1069,9 @@ def attendance_export_sheets():
                     is_approved_leave=_is_approved_leave_day(uid, dstr),
                     is_holiday=_is_holiday(dstr),
                     late_half=_late(uid, dstr)[1])
+                # approved WFH with no times counts as a full office day
+                if day_type == "Leave" and not cin and dstr <= today and _own_wfh(uid, dstr):
+                    hrs, day_type = leave_store.WFH_CREDIT_HOURS, "Full Day"
                 overtime = _overtime_hours(hrs)
                 if (uid, dstr) in office_work:
                     day_type, overtime = "Full Day", None

@@ -13,6 +13,7 @@ db.DB_PATH = tmp_path
 db.init_db()
 
 import leave_store  # noqa: E402
+leave_store.today_ist = lambda: "2026-10-01"   # the fixtures use fixed dates around this day
 
 # ── apply_leave basic + validation ──────────────────────────────────────
 row = leave_store.apply_leave("emp010", "2026-10-05", "2026-10-05",
@@ -52,7 +53,7 @@ assert bal["used"] == 1.5, bal  # 1 full + 1 half
 assert bal["remaining"] == 13.5, bal
 
 # ── reject leaves balance untouched ─────────────────────────────────────
-row3 = leave_store.apply_leave("emp010", "2026-11-01", "2026-11-01")
+row3 = leave_store.apply_leave("emp010", "2026-11-02", "2026-11-02")
 assert leave_store.reject_leave(row3["id"], "emp009", reason="no") is True
 bal2 = leave_store.get_balance("emp010", year=2026)
 assert bal2["used"] == 1.5, bal2  # unchanged
@@ -122,7 +123,7 @@ conn.close()
 
 # an approved row for emp002 elsewhere must survive a second set_leave call
 # that doesn't overlap it
-approved_row = leave_store.apply_leave("emp002", "2026-12-20", "2026-12-20")
+approved_row = leave_store.apply_leave("emp002", "2026-12-21", "2026-12-21")
 leave_store.approve_leave(approved_row["id"], "emp009")
 leave_store.set_leave("emp002", "2026-12-01", "2026-12-01", reason="again")
 conn = db.get_connection()
@@ -152,14 +153,14 @@ conn.close()
 
 # push enough more days to cross 24hrs and confirm one comp-off accrual fires
 conn = db.get_connection()
-for i, d in enumerate(["2026-10-02", "2026-10-03", "2026-10-04", "2026-10-05", "2026-10-06"]):
+for i, d in enumerate(["2026-10-02", "2026-10-05", "2026-10-06", "2026-10-07", "2026-10-08", "2026-10-09"]):
     conn.execute(
         "INSERT INTO daily_attendance (user_id, date, checkin_time, checkout_time) "
         "VALUES (?,?,?,?)", ("emp003", d, "09:00:00", "22:00:00")  # 4h OT/day
     )
 conn.commit()
 conn.close()
-for d in ["2026-10-02", "2026-10-03", "2026-10-04", "2026-10-05", "2026-10-06"]:
+for d in ["2026-10-02", "2026-10-05", "2026-10-06", "2026-10-07", "2026-10-08", "2026-10-09"]:
     leave_store.run_overtime_conversion_sweep(for_date=d)
 conn = db.get_connection()
 accrued = conn.execute(

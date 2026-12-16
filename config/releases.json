@@ -250,5 +250,15 @@
       "You get a WhatsApp saying what changed"
     ],
     "how": "If a day looks wrong, tell Noorish. Noorish: open Calendar, pick a name under 'Calendar of', click the day."
+  },
+  {
+    "id": "2026-12-16-work-from-home-now-counts-as-a-full-day",
+    "date": "2026-12-16",
+    "title": "Work from home now counts as a full day",
+    "bullets": [
+      "An approved work-from-home day with no in/out time now shows as a full 9 hour day on your Calendar and in the attendance Excel.",
+      "If you did log in and out that day, your real times are used."
+    ],
+    "how": "Apply for work from home in Calendar; once approved it counts on the day."
   }
 ]

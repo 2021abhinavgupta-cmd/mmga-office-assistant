@@ -28,6 +28,8 @@ db.init_db()
 from flask import Flask  # noqa: E402
 import routes.leave as leave_routes  # noqa: E402
 from routes.leave import leave_bp  # noqa: E402
+import leave_store  # noqa: E402
+leave_store.today_ist = lambda: "2026-10-01"   # the fixtures use fixed dates around this day
 
 app = Flask(__name__)
 app.register_blueprint(leave_bp)

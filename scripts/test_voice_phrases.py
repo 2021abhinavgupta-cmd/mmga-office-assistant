@@ -49,7 +49,7 @@ CASES = [
     # --- a teammate's tasks
     ("nupur's tasks", "get_teammate_tasks"), ("what are nupur's tasks", "get_teammate_tasks"),
     ("what is nupur working on", "get_teammate_tasks"), ("give me nupur's tasks", "get_teammate_tasks"),
-    ("what is happy doing today", "get_teammate_tasks"), ("what has lakshmi finished", "get_teammate_tasks"),
+    ("what is happy doing today", "get_teammate_tasks"), ("what has happy finished", "get_teammate_tasks"),
     ("show me nupur's standup", "get_teammate_tasks"), ("what is the team doing today", "get_team_standup"),
     ("who is working on what", "get_team_standup"), ("what is everyone working on", "get_team_standup"),
     # --- management / board

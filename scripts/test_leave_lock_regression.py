@@ -18,6 +18,7 @@ db.DB_PATH = tmp_path
 db.init_db()
 
 import leave_store  # noqa: E402
+leave_store.today_ist = lambda: "2026-10-01"   # the fixtures use fixed dates around this day
 
 row = leave_store.apply_leave("emp010", "2026-10-05", "2026-10-05")
 

@@ -16,6 +16,7 @@ db.init_db()
 
 import whatsapp_agent as wa  # noqa: E402
 import leave_store  # noqa: E402
+leave_store.today_ist = lambda: "2026-10-01"   # the fixtures use fixed dates around this day
 
 identity = {"kind": "employee", "id": "emp010", "name": "Sid"}
 

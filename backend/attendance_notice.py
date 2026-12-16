@@ -91,6 +91,13 @@ def problems(day: str) -> dict:
     if not any(cin for cin, _ in seen.values()):
         return {}
     away = leave_store.on_leave_or_pending_ids(day)
+    conn = get_connection()
+    try:   # approved WFH counts as a full day even without a login
+        wfh = {r[0] for r in conn.execute(
+            "SELECT user_id FROM employee_leave WHERE status='approved' AND leave_type='wfh' "
+            "AND start_date<=? AND end_date>=?", (day, day)).fetchall()}
+    finally:
+        conn.close()
     out = {}
     for e in _people():
         uid = e.get("id")
@@ -101,6 +108,8 @@ def problems(day: str) -> dict:
         import hr_edits
         if day in hr_edits.marked_days(uid, "office_work"):
             continue                        # HR marked it as outside office work
+        if not checkin and uid in wfh:
+            continue
         found = problem(checkin, checkout)
         if found:
             out[uid] = {"kind": found[0], "hours": found[1],
