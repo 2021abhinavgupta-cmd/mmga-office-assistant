@@ -1,4 +1,5 @@
-"""Day corrections (hr_edits.py): people ask for their own, Noorish approves.
+"""Day corrections (hr_edits.py): people ask for their own and Noorish approves;
+Noorish can also change anyone's day directly.
 Identity is the real session cookie."""
 from __future__ import annotations
 
@@ -44,11 +45,14 @@ def hr_day():
 
 @hr_edits_bp.route("/api/hr/edit", methods=["POST"])
 def hr_edit():
-    """Ask for a correction to your own day (never anyone else's)."""
+    """Noorish changes the named person's day. Everyone else only asks for their own."""
     uid, err = _require_session()
     if err:
         return err
     body = request.get_json(silent=True) or {}
+    if uid == hr_edits.EDITOR_ID:
+        return _run(hr_edits.edit_for, uid, str(body.get("person") or uid), str(body.get("date", "")),
+                    str(body.get("action", "")), body, str(body.get("reason", "")))
     return _run(hr_edits.request_change, uid, str(body.get("date", "")), str(body.get("action", "")),
                 body, str(body.get("reason", "")))
 

@@ -1,7 +1,7 @@
 """Corrections to a person's day: in/out times, outside office work, excusing a
 late arrival, or removing a wrong entry (owner request, 2026-12-16). The person
 asks for it from their own calendar; nothing changes until Noorish approves.
-Noorish's own requests apply at once. Every applied change is logged with the old
+Noorish can also change anyone's day herself, her own included. Every applied change is logged with the old
 and new state.
 
 The calendar, leave balance, late rule, attendance Excel and overtime all read the
@@ -242,6 +242,17 @@ def apply_edit(editor_id: str, user_id: str, day: str, action: str, data: dict,
     finally:
         conn.close()
     return {"message": what[0].upper() + what[1:], "state": after}
+
+
+def edit_for(editor_id: str, user_id: str, day: str, action: str, data: dict,
+             reason: str = "") -> dict:
+    """Noorish changes a day herself; the person is told."""
+    out = apply_edit(editor_id, user_id, day, action, data, reason)
+    if user_id != editor_id:
+        note = str(reason or "").strip()[:300]
+        text = f"Noorish updated your {day}: {out['message'][0].lower() + out['message'][1:]}."
+        _tell(user_id, f"{text} Reason: {note}" if note else text)
+    return {"pending": False, **out}
 
 
 def _summary(action: str, data: dict) -> str:

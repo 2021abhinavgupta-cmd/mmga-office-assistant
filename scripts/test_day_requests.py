@@ -166,6 +166,21 @@ check("Noorish sees all with can_decide", d.get("can_decide") is True and len(d.
 check("Noorish approves by route", c.post(f"/api/hr/requests/{rid}/approve", json={}).status_code == 200
       and "2026-12-15" in hr_edits.marked_days("emp002", "office_work"))
 
+# Noorish can still change anyone's day directly, and they are told
+n = len(told("emp002"))
+r = c.post("/api/hr/edit", json={"person": "emp002", "date": "2026-12-09", "action": "leave",
+                                 "leave_type": "half", "reason": "told me"})
+check("Noorish edits another person directly", r.status_code == 200 and r.get_json().get("pending") is False
+      and hr_edits.day_state("emp002", "2026-12-09")["leave"] == {"type": "half", "status": "approved"})
+check("they are told", len(told("emp002")) == n + 1 and "Noorish updated your 2026-12-09" in told("emp002")[-1])
+n = len(SENT)
+r = c.post("/api/hr/edit", json={"date": "2026-12-08", "action": "wfh"})
+check("Noorish marks her own WFH directly", r.status_code == 200
+      and hr_edits.day_state("emp009", "2026-12-08")["wfh"] is True and len(SENT) == n)
+check("she sees another person's day",
+      c.get("/api/hr/day?date=2026-12-09&person=emp002").get_json()["leave"]["type"] == "half")
+refused("direct edit is hers only", hr_edits.edit_for, "emp001", "emp002", "2026-12-09", "office_work", {}, "")
+
 try:
     os.remove(tmp_path)
 except PermissionError:

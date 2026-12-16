@@ -81,7 +81,7 @@ body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--txt); m
     <select id="edit-person" onchange="pickPerson(this.value)" style="width:auto;min-width:200px;">
       <option value="">Me</option>
     </select>
-    <span class="ot-hint" id="edit-hint" style="margin-left:10px;">Pick a name to view their days.</span>
+    <span class="ot-hint" id="edit-hint" style="margin-left:10px;">Pick a name to correct that person's days.</span>
   </div>
 
   <div id="cal"></div>
@@ -119,7 +119,10 @@ body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--txt); m
     <label for="edit-action">What to change</label>
     <select id="edit-action" onchange="editFields()">
       <option value="times">Fix in / out time</option>
+      <option value="leave:full">Mark full day leave</option>
+      <option value="leave:half">Mark half day leave</option>
       <option value="office_work">Outside office work (full day)</option>
+      <option value="wfh">Work from home</option>
       <option value="excuse_late">Excuse late arrival</option>
       <option value="remove:leave">Remove leave</option>
       <option value="remove:wfh">Remove work from home</option>
@@ -163,12 +166,14 @@ function toast(m,t="ok"){
 
 let pickedDate = null;
 
-// Noorish only: whose calendar she is looking at ("" = her own). Viewing only.
+// Noorish only: the person whose calendar she is correcting ("" = her normal own view)
 const IS_EDITOR = UID === "emp009";
 let editPerson = "", editDay = "";
 let fixRequests = [];
 const personQuery = () => editPerson ? `&person=${encodeURIComponent(editPerson)}` : "";
 const viewingOther = () => !!editPerson && editPerson !== UID;
+// Noorish's marks are not something a person asks for: they apply for leave / WFH instead
+const EDITOR_ONLY = ["leave:full", "leave:half", "wfh"];
 const todayISO = () => new Date().toLocaleDateString("en-CA");
 
 async function loadPeople(){
@@ -176,13 +181,13 @@ async function loadPeople(){
   const r = await fetch(`${API}/api/hr/people`);
   if (!r.ok) return;
   const sel = document.getElementById("edit-person");
-  (await r.json()).people.filter(p => p.id !== UID).forEach(p => sel.add(new Option(p.name, p.id)));
+  (await r.json()).people.forEach(p => sel.add(new Option(p.id === UID ? `${p.name} (my own, edit)` : p.name, p.id)));
   document.getElementById("edit-bar").style.display = "";
 }
 
 function pickPerson(id){
   editPerson = id;
-  document.getElementById("edit-hint").textContent = id ? "Viewing only. They ask for fixes from their own calendar." : "Pick a name to view their days.";
+  document.getElementById("edit-hint").textContent = id ? "Click a day to change it. They get a WhatsApp." : "Pick a name to correct that person's days.";
   renderCalendar();
   loadBalance();
 }
@@ -213,11 +218,12 @@ async function withdrawFix(id){
 }
 
 async function openEdit(day){
-  const r = await fetch(`${API}/api/hr/day?date=${day}`);
+  const r = await fetch(`${API}/api/hr/day?date=${day}${personQuery()}`);
   if (!r.ok){ toast("Couldn't open that day","err"); return; }
   const s = await r.json();
   editDay = day;
-  document.getElementById("edit-title").textContent = `Fix ${leaveDate(day)}`;
+  const who = editPerson ? document.getElementById("edit-person").selectedOptions[0].text + ": " : "Fix ";
+  document.getElementById("edit-title").textContent = who + leaveDate(day);
   const now = [s.checkin ? `In ${fmt12(s.checkin)}, out ${s.checkout ? fmt12(s.checkout) : "not recorded"}` : "No in/out time"];
   if (s.leave) now.push(`${s.leave.type === "half" ? "Half-day" : "Full-day"} leave (${s.leave.status})`);
   if (s.wfh) now.push("Work from home");
@@ -228,7 +234,10 @@ async function openEdit(day){
   const has = {"remove:leave": s.leave, "remove:wfh": s.wfh, "remove:office_work": s.office_work,
                "remove:excuse_late": s.excused, "remove:times": s.checkin || s.checkout};
   const sel = document.getElementById("edit-action");
-  [...sel.options].forEach(o => { if (o.value in has) o.hidden = o.disabled = !has[o.value]; });
+  [...sel.options].forEach(o => {
+    if (o.value in has) o.hidden = o.disabled = !has[o.value];
+    else if (EDITOR_ONLY.includes(o.value)) o.hidden = o.disabled = !IS_EDITOR;
+  });
   sel.value = "times";
   document.getElementById("edit-in").value = s.checkin;
   document.getElementById("edit-out").value = s.checkout;
@@ -236,7 +245,7 @@ async function openEdit(day){
   document.getElementById("edit-reason-label").textContent = IS_EDITOR ? "Reason" : "Reason (Noorish will see it)";
   document.getElementById("edit-save").textContent = IS_EDITOR ? "Save change" : "Send to Noorish";
   const dow = GCal.parse(day).getDay();
-  document.getElementById("edit-apply-row").style.display = dow === 0 || dow === 6 ? "none" : "";
+  document.getElementById("edit-apply-row").style.display = editPerson || dow === 0 || dow === 6 ? "none" : "";
   editFields();
   document.getElementById("edit-modal").classList.add("open");
 }
@@ -248,9 +257,10 @@ function closeEdit(){ document.getElementById("edit-modal").classList.remove("op
 
 async function saveEdit(){
   const [action, arg] = document.getElementById("edit-action").value.split(":");
-  const body = {date: editDay, action, reason: document.getElementById("edit-reason").value,
+  const body = {person: editPerson || UID, date: editDay, action, reason: document.getElementById("edit-reason").value,
     checkin: document.getElementById("edit-in").value, checkout: document.getElementById("edit-out").value};
   if (action !== "times"){ delete body.checkin; delete body.checkout; }
+  if (action === "leave") body.leave_type = arg;
   if (action === "remove") body.what = arg;
   const btn = document.getElementById("edit-save");
   btn.disabled = true;
@@ -345,18 +355,13 @@ const cal = GCal.create({
   sources: Object.entries(LAYERS).map(([id,l]) => ({id, label:l.label, color:l.color})),
   loadEvents: loadCalendarEvents,
   onDayClick: dstr => {
-    if (viewingOther()){ toast("Viewing only. They ask for fixes from their own calendar."); return; }
-    if (dstr <= todayISO()){ openEdit(dstr); return; }
+    if (editPerson || dstr <= todayISO()){ openEdit(dstr); return; }
     const dow = GCal.parse(dstr).getDay();
     if (dow === 0 || dow === 6){ toast("Weekends don't need leave"); return; }
     openApplyModal(dstr);
   },
   onEventClick: ev => {
-    if (viewingOther()){
-      if (ev.source === "team" && ev.teamDay) GCal.showTeamDay(ev.teamDay);
-      else toast(`${ev.title} (viewing only)`);
-      return;
-    }
+    if (editPerson){ openEdit(ev.start); return; }
     if (ev.source === "worked"){ openEdit(ev.start); return; }
     if (ev.source === "rejected"){
       toast(`Your request for ${ev.start} was rejected. Check WhatsApp/email for the reason, or apply again.`);
