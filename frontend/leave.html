@@ -349,8 +349,9 @@ async function loadBalance(){
         <div class="ot-hint">${canConvert ? "Ready to convert" : `${fmtHM(otThreshold - otHours)} more needed`}</div>
         <div class="ot-hint">Hours expire after ${d.ot_expiry_months || 3} months</div>
       </div>
-      <button class="btn-convert" id="convert-ot-btn" ${canConvert ? "" : "disabled"} onclick="convertOvertime()">Convert to Leave</button>
+      ${editPerson && editPerson !== UID ? "" : `<button class="btn-convert" id="convert-ot-btn" ${canConvert ? "" : "disabled"} onclick="convertOvertime()">Convert to Leave</button>`}
     `;
+    document.getElementById("used-details").style.display = "none";
   }catch(e){ toast("Couldn't load balance","err"); }
 }
 
