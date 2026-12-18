@@ -197,3 +197,86 @@ def notify_client_activity(client_name: str, client_notion_id: str,
             enqueue(j, msg)
     except Exception:
         logger.exception("wa_outbox: notify_client_activity failed")
+
+
+# ── Welcome message for every new joiner ─────────────────────────────────────
+def welcome_text(name: str, role: str = "") -> str:
+    """Personal first DM to a new employee: who the assistant is and how to use it."""
+    first = (name or "there").split()[0]
+    return (
+        f"Hi {first}, welcome to MMGA. I'm Lumina, the team's assistant. "
+        "You can message me here any time, in plain words, in a personal chat.\n\n"
+        "*What I can do*\n"
+        "- Your standup: 'add <task> to my standup', 'show my tasks', 'mark <task> done'.\n"
+        "- Check in / out: reply 'in' when you start and 'out' when you finish.\n"
+        "- Leave and WFH: 'apply leave on Friday', 'what is my leave balance'.\n"
+        "- Reminders: 'remind me at 4pm to send the report'.\n"
+        "- Team and clients: 'what is Nupur working on', 'what is happening with Mellow', "
+        "'what is going live tomorrow'.\n"
+        "- Group: 'what was discussed in the group today'.\n"
+        "- Any question or a draft: ask me, I'll give you my honest view.\n\n"
+        "To log in to Lumina on the web, ask Noorish or Abhinav for your PIN. "
+        "Say 'what can you do' any time to see this list again."
+    )
+
+
+def welcome_new_employees() -> int:
+    """Send the welcome DM once to each active employee with a WhatsApp number.
+
+    First run only records who is already on the team (joined more than 3 days ago, or no
+    joined_date) so nobody existing is welcomed by mistake. Idempotent via app_settings
+    keys 'welcome_sent_<id>'. Returns how many were queued."""
+    sent = 0
+    try:
+        from datetime import timedelta
+        import utils
+        from utils import today_ist  # noqa: F401
+        emps = utils._load_employees().get("employees", [])
+        today = today_ist()
+        conn = get_connection()
+        seeded = conn.execute(
+            "SELECT 1 FROM app_settings WHERE key='welcome_seeded'").fetchone()
+
+        def _mark(eid):
+            conn.execute("INSERT OR IGNORE INTO app_settings (key, value) VALUES (?, ?)",
+                         (f"welcome_sent_{eid}", "1"))
+
+        def _old(e):
+            jd = str(e.get("joined_date") or "")[:10]
+            if not jd:
+                return True
+            try:
+                return (datetime.strptime(today, "%Y-%m-%d") - datetime.strptime(jd, "%Y-%m-%d")) > timedelta(days=3)
+            except Exception:
+                return True
+
+        with conn:
+            if not seeded:
+                for e in emps:
+                    if _old(e):
+                        _mark(e.get("id"))
+                conn.execute("INSERT OR IGNORE INTO app_settings (key, value) VALUES ('welcome_seeded','1')")
+        for e in emps:
+            eid = e.get("id")
+            if (e.get("status") or "active").lower() in ("inactive", "disabled", "left", "removed",
+                                                          "archived", "former"):
+                continue
+            jid = wa_jid(e.get("whatsapp") or "")
+            if not jid or not eid:
+                continue
+            if conn.execute("SELECT 1 FROM app_settings WHERE key=?",
+                            (f"welcome_sent_{eid}",)).fetchone():
+                continue
+            # claim first, so overlapping runs cannot double-send
+            with conn:
+                cur = conn.execute("INSERT OR IGNORE INTO app_settings (key, value) VALUES (?, ?)",
+                                   (f"welcome_sent_{eid}", "1"))
+            if cur.rowcount and enqueue(jid, welcome_text(e.get("name", ""), e.get("role", ""))):
+                sent += 1
+            elif cur.rowcount:
+                with conn:
+                    conn.execute("DELETE FROM app_settings WHERE key=?", (f"welcome_sent_{eid}",))
+        conn.close()
+    except Exception:
+        logger.exception("welcome_new_employees failed")
+    return sent

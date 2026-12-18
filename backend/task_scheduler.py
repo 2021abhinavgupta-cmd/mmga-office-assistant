@@ -434,6 +434,17 @@ def _run_release_sync():
         logger.exception("release sync failed")
 
 
+def _run_welcome_new():
+    """Welcome DM (what the assistant can do) to every new employee, once."""
+    try:
+        import wa_outbox
+        n = wa_outbox.welcome_new_employees()
+        if n:
+            logger.info("welcome DMs queued: %s", n)
+    except Exception:
+        logger.exception("welcome sweep failed")
+
+
 def _run_bin_clear():
     """Every night from 23:45 IST (once per day): empty everyone's Daily Standup recycle bin.
     Runs every 10 minutes, checks the IST clock itself, and claims the day in app_settings
@@ -599,6 +610,9 @@ def init_scheduler(app):
         scheduler.add_job(_run_release_sync, "interval", minutes=3,
                           id="release_sync", replace_existing=True,
                           next_run_time=datetime.now() + timedelta(seconds=60))
+        scheduler.add_job(_run_welcome_new, "interval", minutes=10,
+                          id="welcome_new", replace_existing=True,
+                          next_run_time=datetime.now() + timedelta(seconds=90))
         scheduler.add_job(_run_pa_brief, "interval", minutes=10,
                           id="pa_brief", replace_existing=True)
         scheduler.add_job(_run_nightly_group_summary, "interval", minutes=10,

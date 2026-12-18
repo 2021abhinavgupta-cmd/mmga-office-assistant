@@ -143,6 +143,19 @@
       "joined_date": "2026-12-04",
       "tone_profile": "Friendly, concise, and creative.",
       "checkins": []
+    },
+    {
+      "id": "emp014",
+      "leave_year_start": "2026-12-18",
+      "name": "Prathamesh",
+      "role": "Content Strategist",
+      "whatsapp": "+919022446610",
+      "department": "Content",
+      "status": "active",
+      "pin": "5731",
+      "joined_date": "2026-12-18",
+      "tone_profile": "Clear, strategic, and audience-focused.",
+      "checkins": []
     }
   ]
 }
