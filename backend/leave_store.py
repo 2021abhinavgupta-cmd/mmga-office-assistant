@@ -152,6 +152,17 @@ def _leave_year_anchor(user_id: str) -> _date | None:
         return None
 
 
+def annual_base_days(user_id: str) -> float:
+    """Yearly leave pool: "annual_leave_days" in config/employees.json overrides the default 15."""
+    try:
+        from utils import _load_employees
+        raw = next((e.get("annual_leave_days") for e in _load_employees().get("employees", [])
+                    if e.get("id") == user_id), None)
+        return float(raw) if raw is not None else ANNUAL_BASE_DAYS
+    except Exception:
+        return ANNUAL_BASE_DAYS
+
+
 def leave_period(user_id: str, on_date: str) -> tuple:
     """(first_day, last_day) of the leave year containing `on_date`: runs from
     one joining anniversary to the day before the next."""
@@ -984,8 +995,9 @@ def get_balance(user_id: str, year: int | None = None,
             ot_pending_hours = 0.0
     finally:
         conn.close()
-    remaining = ANNUAL_BASE_DAYS + comp_earned - used
-    return {"base": ANNUAL_BASE_DAYS, "comp_earned": round(comp_earned, 2),
+    base = annual_base_days(user_id)
+    remaining = base + comp_earned - used
+    return {"base": base, "comp_earned": round(comp_earned, 2),
             "used": round(used, 2), "remaining": round(remaining, 2),
             "year": int(y_start[:4]), "period_start": y_start, "period_end": y_end,
             "details": details, "wfh_days": wfh_days,

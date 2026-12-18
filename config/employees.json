@@ -134,6 +134,7 @@
     {
       "id": "emp013",
       "leave_year_start": "2026-12-04",
+      "annual_leave_days": 8,
       "name": "Swagata",
       "role": "Social Media Intern",
       "whatsapp": "+919082133852",
