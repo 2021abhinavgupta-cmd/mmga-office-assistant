@@ -779,7 +779,7 @@ function appendMessage(role, content, meta = {}) {
 
   const senderName = meta.sender_name || (role === "user" ? (currentUser ? currentUser.user_name : "You") : "System");
   
-  const avatar = role === "assistant" ? `<div class="msg-avatar" style="font-size: 0.8rem; font-weight: bold; background: var(--surface2); border: 1px solid var(--border);">OPs</div>` : ``;
+  const avatar = role === "assistant" ? `<div class="msg-avatar" style="font-size: 0.8rem; font-weight: bold; background: var(--surface2); border: 1px solid var(--border); overflow:hidden;"><img src="/favicon.png" alt="Lumina" style="height:26px; width:auto;"></div>` : ``;
   const name = senderName;
 
   const metaHtml = (role === "assistant" && (meta.model_tier || meta.cost_usd))
@@ -834,7 +834,7 @@ function appendTyping() {
   el.className = "msg assistant typing-indicator";
   el.id = id;
   el.innerHTML = `
-    <div class="msg-avatar" style="font-size: 0.8rem; font-weight: bold; background: var(--surface2); border: 1px solid var(--border);">OPs</div>
+    <div class="msg-avatar" style="font-size: 0.8rem; font-weight: bold; background: var(--surface2); border: 1px solid var(--border); overflow:hidden;"><img src="/favicon.png" alt="Lumina" style="height:26px; width:auto;"></div>
     <div class="msg-body">
       <div class="msg-name">System</div>
       <div class="msg-text">
